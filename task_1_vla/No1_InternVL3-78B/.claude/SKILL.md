@@ -1,0 +1,2 @@
+1. 运行../.claude/download下的skill下载文件当前路径名（internvl3-78B）名字相关git库下的文献到download_ref 中；
+2. 运行../.claude/read 和 draw下的 skill并生成一个单独无图的 after_read_paper.md 和有图的 analyse.html 到对应No{rank}_{vla_name}路径下的analysis路径下。

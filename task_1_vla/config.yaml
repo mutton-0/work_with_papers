@@ -1,0 +1,64 @@
+# Task 1: VLA追踪配置文件
+
+# 排行榜配置
+leaderboard:
+  url: "https://huggingface.co/spaces/opencompass/open_vlm_leaderboard"
+  top_n: 5  # 追踪前N个模型
+  update_frequency: "daily"  # daily, weekly, manual
+
+# 搜索配置
+search:
+  sources:
+    - arxiv        # arXiv论文搜索
+    - github       # GitHub代码仓库
+    - huggingface  # HuggingFace Model Hub
+    - scholar      # Google Scholar
+
+  max_papers: 3  # 每个VLA最多下载论文数
+
+  keywords:  # 额外搜索关键词
+    - "vision language action"
+    - "VLA"
+    - "multimodal"
+    - "embodied AI"
+
+# 下载配置
+download:
+  save_dir: "download_ref"
+  auto_rename: true  # 自动重命名为论文标题
+  check_duplicates: true
+  max_file_size_mb: 50  # 最大文件大小限制
+
+# 分析配置
+analysis:
+  output_dir: "analysis"
+
+  read_paper:
+    output_file: "after_read_paper.md"
+    include_figures: false
+    extract_tables: true
+
+  draw_flowchart:
+    output_file: "analyse.html"
+    include_dimensions: true
+    use_mermaid: true
+    no_emoji: true
+
+# 更新策略
+update:
+  check_new_versions: true  # 检查论文新版本
+  archive_old_versions: false
+  notify_on_change: true
+
+# 日志配置
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  log_dir: "logs"
+  log_file: "task_1_vla.log"
+
+# 可选: 手动添加额外的VLA
+additional_vlas:
+  # - name: "CustomVLA"
+  #   repo: "org/model-name"
+  #   paper_url: "https://arxiv.org/abs/xxxx.xxxxx"
+  #   priority: 6

@@ -1,0 +1,106 @@
+# Task 3: 训练流程追踪配置文件
+
+# 关注的技术领域
+focus_areas:
+  distributed:
+    - "Data Parallel (DDP)"
+    - "Fully Sharded Data Parallel (FSDP)"
+    - "ZeRO (DeepSpeed)"
+    - "Tensor Parallelism"
+    - "Pipeline Parallelism"
+    - "3D Parallelism"
+
+  peft:
+    - "LoRA"
+    - "QLoRA"
+    - "AdaLoRA"
+    - "Adapter"
+    - "Prefix Tuning"
+    - "P-tuning"
+    - "BitFit"
+
+  optimization:
+    - "AdamW"
+    - "LAMB"
+    - "Lion"
+    - "Sophia"
+    - "Learning rate scheduling"
+    - "Gradient clipping"
+
+  efficiency:
+    - "Mixed Precision (FP16/BF16)"
+    - "Flash Attention"
+    - "Gradient Checkpointing"
+    - "TorchCompile"
+    - "XLA"
+
+  data:
+    - "Data cleaning"
+    - "Data augmentation"
+    - "Curriculum learning"
+    - "Data mixing strategies"
+
+# 搜索关键词
+search_keywords:
+  - "large-scale training"
+  - "distributed training"
+  - "efficient fine-tuning"
+  - "LoRA"
+  - "PEFT"
+  - "training optimization"
+  - "gradient optimization"
+  - "mixed precision training"
+
+# 追踪来源
+sources:
+  arxiv:
+    categories:
+      - "cs.LG"
+      - "cs.CL"
+      - "cs.CV"
+      - "cs.AI"
+
+  conferences:
+    - "NeurIPS"
+    - "ICML"
+    - "ICLR"
+    - "CVPR"
+
+  tech_blogs:
+    - "OpenAI Blog"
+    - "Meta AI Blog"
+    - "DeepMind Blog"
+    - "Google AI Blog"
+    - "HuggingFace Blog"
+
+# 案例研究列表
+case_studies:
+  - name: "GPT-3"
+    focus: "大规模语言模型训练"
+
+  - name: "LLaMA"
+    focus: "高效训练策略"
+
+  - name: "CLIP"
+    focus: "对比学习训练"
+
+  - name: "Stable Diffusion"
+    focus: "扩散模型训练"
+
+# 更新频率
+update:
+  frequency: "weekly"
+  check_papers: true
+  check_blogs: true
+  generate_summary: "monthly"
+
+# 输出配置
+output:
+  best_practices_file: "best_practices.md"
+  latest_techniques_file: "latest_techniques.md"
+  status_file: "status.json"
+
+# 日志配置
+logging:
+  level: "INFO"
+  log_dir: "logs"

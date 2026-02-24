@@ -1,20 +1,241 @@
-# Introduction 
-TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project. 
+# VLA与Encoder前沿进展追踪系统
 
-# Getting Started
-TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:
-1.	Installation process
-2.	Software dependencies
-3.	Latest releases
-4.	API references
+一个自动化追踪和管理VLA (Vision-Language-Action)、Encoder架构及训练流程前沿文献的知识库系统。
 
-# Build and Test
-TODO: Describe and show how to build your code and run the tests. 
+## 项目简介
 
-# Contribute
-TODO: Explain how other users and developers can contribute to make your code better. 
+本项目通过模块化的任务系统，实现：
+- 自动追踪HuggingFace VLM排行榜Top 5模型
+- 系统化整理主流Encoder架构的最新进展
+- 收集和总结大模型训练的最佳实践
+- 生成结构化的论文笔记和架构流程图
 
-If you want to learn more about creating good readme files then refer the following [guidelines](https://docs.microsoft.com/en-us/azure/devops/repos/git/create-a-readme?view=azure-devops). You can also seek inspiration from the below readme files:
-- [ASP.NET Core](https://github.com/aspnet/Home)
-- [Visual Studio Code](https://github.com/Microsoft/vscode)
-- [Chakra Core](https://github.com/Microsoft/ChakraCore)
+## 快速开始
+
+### 执行完整工作流
+```bash
+cd /mnt/data/styspace/work_with_paper
+# 查看主执行入口
+cat run.md
+# 或使用脚本（如果实现）
+# bash scripts/run_all.sh
+```
+
+### 执行单个任务
+
+#### Task 1: VLA模型追踪
+```bash
+cd task_1_vla
+# 1. 获取排行榜并创建目录
+python scripts/fetch_leaderboard.py
+# 2. 查看README了解详细流程
+cat README.md
+```
+
+#### Task 2: Encoder架构追踪
+```bash
+cd task_2_encoder
+# 查看README了解执行流程
+cat README.md
+```
+
+#### Task 3: 训练流程追踪
+```bash
+cd task_3_train_process
+# 查看README了解执行流程
+cat README.md
+```
+
+## 项目结构
+
+```
+work_with_paper/
+├── .claude/
+│   └── CLAUDE.md              # 项目总体指导文档
+├── docs/
+│   └── instructor.md          # 需求文档
+├── task_1_vla/                # VLA模型追踪
+│   ├── .claude/               # Skills
+│   ├── No1_{VLA_Name}/        # 各VLA分析目录
+│   ├── scripts/               # 自动化脚本
+│   ├── config.yaml
+│   └── README.md
+├── task_2_encoder/            # Encoder架构追踪
+│   ├── .claude/
+│   ├── encoders/              # 各encoder分类
+│   ├── encoder_comparison.md
+│   └── README.md
+├── task_3_train_process/      # 训练流程追踪
+│   ├── .claude/
+│   ├── papers/
+│   ├── techniques/
+│   ├── best_practices.md
+│   └── README.md
+├── run.md                     # 主执行入口文档
+└── README.md                  # 本文件
+```
+
+## 核心功能
+
+### 1. VLA模型追踪 (Task 1)
+- 自动获取HuggingFace Open VLM Leaderboard的Top 5
+- 搜索和下载官方论文
+- 生成详细的阅读笔记 (analysis/after_read_paper.md)
+- 绘制架构流程图 (analysis/analyse.html)
+
+参考: [task_1_vla/README.md](task_1_vla/README.md)
+
+### 2. Encoder架构追踪 (Task 2)
+- 追踪ViT、CLIP、DINOv2等主流encoder
+- 分析架构设计、预训练方法、性能指标
+- 生成encoder对比表和选型建议
+- 定期更新最新进展
+
+参考: [task_2_encoder/README.md](task_2_encoder/README.md)
+
+### 3. 训练流程追踪 (Task 3)
+- 收集分布式训练、PEFT等最新技术
+- 整理案例研究和最佳实践
+- 汇总训练优化技巧
+- 追踪新兴训练方法
+
+参考: [task_3_train_process/README.md](task_3_train_process/README.md)
+
+## 依赖说明
+
+### Python依赖
+```bash
+pip install requests beautifulsoup4 pyyaml python-dateutil
+# 可选：用于PDF处理
+# pip install PyPDF2 pdfplumber
+```
+
+### 系统依赖
+- Python 3.8+
+- curl (文件下载)
+- git (版本控制)
+
+## 使用指南
+
+### 查看总体指导
+```bash
+cat .claude/CLAUDE.md
+```
+
+包含：
+- 项目概述和核心领域
+- 关键术语规范
+- 文件组织规范
+- 工作流程
+- 任务执行原则
+
+### 查看执行入口
+```bash
+cat run.md
+```
+
+包含：
+- 快速开始指南
+- 各任务详细说明
+- 进展检查方法
+- 配置与自定义
+- 故障排查
+
+## Git工作流
+
+### 查看变更
+```bash
+git status
+git diff
+```
+
+### 提交更新
+```bash
+git add .
+git commit -m "Update: 添加新VLA分析 - $(date +%Y-%m-%d)"
+```
+
+### 创建功能分支
+```bash
+git checkout -b feature/new-task
+# 开发...
+git checkout master
+git merge feature/new-task
+```
+
+## 术语规范
+
+项目统一使用以下术语规范（详见 `.claude/CLAUDE.md`）：
+- Vision-Language-Action (VLA) → 视觉-语言-动作模型
+- Vision Encoder → 视觉编码器
+- Multi-Modal Fusion → 多模态融合
+- Parameter-Efficient Fine-Tuning (PEFT) → 参数高效微调
+- 等等...
+
+## 配置文件
+
+各任务有独立的配置文件 `config.yaml`：
+- `task_1_vla/config.yaml` - VLA追踪配置
+- `task_2_encoder/config.yaml` - Encoder追踪配置
+- `task_3_train_process/config.yaml` - 训练流程追踪配置
+
+## 输出说明
+
+### 论文笔记格式
+- 使用markdown格式
+- 结构化章节
+- 包含核心创新点、架构详解、实验结果
+- 不使用emoji表情符号
+
+### 流程图格式
+- 使用Mermaid语法
+- 生成交互式HTML
+- 清晰标注维度和层数
+- 响应式设计
+
+## 故障排查
+
+### 常见问题
+
+**Q: 排行榜抓取失败**
+- 检查网络连接
+- 查看 `task_1_vla/logs/`
+- 可能需要手动更新数据
+
+**Q: 论文下载失败**
+- 确认arXiv可访问
+- 检查URL是否正确
+- 考虑使用代理
+
+**Q: 脚本执行权限**
+```bash
+chmod +x task_*/scripts/*.sh
+chmod +x task_*/scripts/*.py
+```
+
+## 更新日志
+
+查看各任务目录下的变更记录。
+
+## 贡献指南
+
+欢迎贡献：
+- 添加新的VLA模型
+- 补充encoder分析
+- 更新训练技巧
+- 完善文档
+
+## 相关资源
+
+- HuggingFace Open VLM Leaderboard: https://huggingface.co/spaces/opencompass/open_vlm_leaderboard
+- VLMEvalKit: https://github.com/open-compass/VLMEvalKit
+- Papers with Code: https://paperswithcode.com/
+- arXiv: https://arxiv.org/
+
+## 联系方式
+
+如有问题或建议，请创建Issue。
+
+---
+
+最后更新: 2026-02-24
