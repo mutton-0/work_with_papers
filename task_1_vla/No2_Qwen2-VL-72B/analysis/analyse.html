@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qwen2-VL-72B Architecture Diagram</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1, h2 {
+            text-align: center;
+            color: #333;
+        }
+        .mermaid {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin: 20px 0;
+        }
+        .legend {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin: 20px 0;
+        }
+        .legend h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .legend-item {
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+        }
+        .legend-color {
+            width: 30px;
+            height: 20px;
+            margin-right: 10px;
+            border: 1px solid #ccc;
+        }
+    </style>
+</head>
+<body>
+    <h1>Qwen2-VL-72B: Architecture Overview</h1>
+
+    <div class="legend">
+        <h3>Architecture Components</h3>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #e1f5ff;"></div>
+            <span><strong>Input Layer</strong>: Any Resolution Image/Video and Text</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #d4edda;"></div>
+            <span><strong>Vision Encoder</strong>: ViT-675M with 2D-RoPE</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #fff3cd;"></div>
+            <span><strong>Cross-Modal Connector</strong>: MLP with 2×2 Token Compression</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #d1ecf1;"></div>
+            <span><strong>LLM</strong>: Qwen2-72B with M-RoPE</span>
+        </div>
+    </div>
+
+    <h2 style="margin-top: 40px;">Overall Architecture</h2>
+    <div class="mermaid">
+graph TB
+    subgraph Input["Input Layer: Dynamic Resolution"]
+        IMG["Image Input<br/>Any Resolution H×W×3<br/>Examples:<br/>224×224, 448×448<br/>896×896, 1920×1080"]
+        VID["Video Input<br/>20+ minutes<br/>2 fps sampling<br/>Max 16,384 tokens"]
+        TXT["Text Input<br/>Question/Instruction<br/>With M-RoPE"]
+    end
+
+    subgraph VisionEncoder["Vision Encoder: ViT-675M"]
+        PATCH["Patch Embedding<br/>Patch size: 14×14<br/>Depth-2 3D Conv for video"]
+        VIT["Vision Transformer<br/>675M parameters<br/>Based on DFN ViT"]
+        ROPE2D["2D-RoPE<br/>Position Encoding<br/>Supports any resolution<br/>θ_h for height<br/>θ_w for width"]
+        VFEAT["Visual Features<br/>F_V ∈ R^((H/14)×(W/14)×C)<br/>C = hidden_dim"]
+    end
+
+    subgraph Connector["Cross-Modal Connector: Token Compression"]
+        MLP_COMP["MLP Layer<br/>Project to LLM dim"]
+        COMPRESS["2×2 Pooling<br/>4× compression<br/>Adjacent patches → 1 token"]
+        COMP_OUT["Compressed Tokens<br/>F_C ∈ R^((H/28)×(W/28)×D)<br/>D = LLM hidden_dim"]
+        EXAMPLE["Example: 224×224<br/>(224/14)² = 256 patches<br/>After compression:<br/>256/4 = 64 tokens<br/>+special tokens = 66 tokens"]
+    end
+
+    subgraph LLM["Large Language Model: Qwen2-72B"]
+        MROPE["M-RoPE Embedding<br/>3D decomposition:<br/>Temporal + Height + Width"]
+
+        subgraph MROPEDetail["M-RoPE Position IDs"]
+            TEXT_POS["Text: (t, t, t)<br/>Same ID for all dims"]
+            IMG_POS["Image: (0, h, w)<br/>Temporal=0, Spatial varies"]
+            VID_POS["Video: (t, h, w)<br/>All three dims vary"]
+        end
+
+        CONCAT["Token Concatenation<br/>[Visual Tokens; Text Tokens]"]
+
+        TRANS_LAYERS["Transformer Layers<br/>72B parameters<br/>Based on Qwen2"]
+
+        ATTN["Self-Attention<br/>with M-RoPE"]
+        FFN["Feed-Forward<br/>Networks"]
+    end
+
+    subgraph Output["Output"]
+        RESPONSE["Generated Response<br/>Text, Function Calls,<br/>Agent Actions"]
+    end
+
+    IMG --> PATCH
+    VID --> PATCH
+    PATCH --> VIT
+    VIT --> ROPE2D
+    ROPE2D --> VFEAT
+
+    VFEAT --> MLP_COMP
+    MLP_COMP --> COMPRESS
+    COMPRESS --> COMP_OUT
+    COMPRESS -.->|"Compression Example"| EXAMPLE
+
+    COMP_OUT --> MROPE
+    TXT --> MROPE
+
+    MROPE --> TEXT_POS
+    MROPE --> IMG_POS
+    MROPE --> VID_POS
+
+    TEXT_POS --> CONCAT
+    IMG_POS --> CONCAT
+    VID_POS --> CONCAT
+
+    CONCAT --> TRANS_LAYERS
+    TRANS_LAYERS --> ATTN
+    ATTN --> FFN
+    FFN --> RESPONSE
+
+    style Input fill:#e1f5ff
+    style VisionEncoder fill:#d4edda
+    style Connector fill:#fff3cd
+    style LLM fill:#d1ecf1
+    style MROPEDetail fill:#ffe6cc
+    style Output fill:#e2e3e5
+    </div>
+
+    <h2 style="margin-top: 40px;">2D-RoPE: Dynamic Resolution Support</h2>
+    <div class="mermaid">
+graph TB
+    subgraph RoPE2D["2D Rotary Position Embedding"]
+        INPUT_RES["Input Image<br/>Any Resolution H×W"]
+
+        subgraph Traditional["Traditional: Fixed Position Encoding"]
+            FIXED_POS["Fixed Position IDs<br/>e.g., 0-255 for 16×16"]
+            RESIZE["Resize/Crop Required<br/>Loss of information"]
+            FIXED_OUT["Fixed Output<br/>Same token count"]
+            LIMIT["Limitation:<br/>Cannot handle<br/>arbitrary resolutions"]
+        end
+
+        subgraph RoPE2D_Method["Qwen2-VL: 2D-RoPE"]
+            CALC_POS["Calculate Patch Grid<br/>pH = H/14<br/>pW = W/14"]
+
+            HEIGHT_ROPE["Height Dimension<br/>θ_h = base^(-2i/d)<br/>for i in [0, d/2)"]
+            WIDTH_ROPE["Width Dimension<br/>θ_w = base^(-2j/d)<br/>for j in [d/2, d)"]
+
+            APPLY["Apply Rotation<br/>pos (h,w):<br/>features[0:d/2] with h*θ_h<br/>features[d/2:d] with w*θ_w"]
+
+            DYNAMIC_OUT["Dynamic Output<br/>Token count varies<br/>with resolution"]
+
+            BENEFIT["Benefits:<br/>✓ Any resolution<br/>✓ No resize needed<br/>✓ Better spatial info"]
+        end
+
+        EXAMPLES["Resolution Examples:<br/>224×224 → 256 patches → 64 tokens<br/>448×448 → 1024 patches → 256 tokens<br/>896×896 → 4096 patches → 1024 tokens<br/>1920×1080 → ~8400 patches → ~2100 tokens"]
+    end
+
+    INPUT_RES --> FIXED_POS
+    INPUT_RES --> CALC_POS
+
+    FIXED_POS --> RESIZE
+    RESIZE --> FIXED_OUT
+    FIXED_OUT --> LIMIT
+
+    CALC_POS --> HEIGHT_ROPE
+    CALC_POS --> WIDTH_ROPE
+    HEIGHT_ROPE --> APPLY
+    WIDTH_ROPE --> APPLY
+    APPLY --> DYNAMIC_OUT
+    DYNAMIC_OUT --> BENEFIT
+    BENEFIT --> EXAMPLES
+
+    style RoPE2D fill:#e2e3e5
+    style Traditional fill:#f8d7da
+    style RoPE2D_Method fill:#d4edda
+    </div>
+
+    <h2 style="margin-top: 40px;">M-RoPE: Multimodal Position Embedding</h2>
+    <div class="mermaid">
+graph TB
+    subgraph MROPE_Architecture["M-RoPE: 3D Position Decomposition"]
+
+        subgraph Decomposition["3D Position Components"]
+            TEMPORAL["Temporal Dimension<br/>dim[0:d/3]<br/>Captures time/sequence"]
+            HEIGHT["Height Dimension<br/>dim[d/3:2d/3]<br/>Captures vertical position"]
+            WIDTH["Width Dimension<br/>dim[2d/3:d]<br/>Captures horizontal position"]
+        end
+
+        subgraph TextMode["Text Modality"]
+            TEXT_INPUT["Text Token<br/>at position t"]
+            TEXT_ID["Position IDs:<br/>(t, t, t)<br/>All dims identical"]
+            TEXT_ROPE["Apply RoPE<br/>Equivalent to 1D-RoPE"]
+            TEXT_OUT["Text Embedding<br/>with position info"]
+        end
+
+        subgraph ImageMode["Image Modality"]
+            IMG_INPUT["Image Patch<br/>at position (h, w)"]
+            IMG_ID["Position IDs:<br/>(0, h, w)<br/>Temporal = 0<br/>Spatial varies"]
+            IMG_ROPE["Apply RoPE<br/>2D spatial encoding"]
+            IMG_OUT["Image Embedding<br/>with 2D position"]
+        end
+
+        subgraph VideoMode["Video Modality"]
+            VID_INPUT["Video Patch<br/>frame t, position (h, w)"]
+            VID_ID["Position IDs:<br/>(t, h, w)<br/>All three vary<br/>t increments per frame"]
+            VID_ROPE["Apply RoPE<br/>3D spatiotemporal encoding"]
+            VID_OUT["Video Embedding<br/>with 3D position"]
+        end
+
+        UNIFIED["Unified Framework<br/>Single mechanism for all modalities"]
+    end
+
+    TEMPORAL --> TEXT_ID
+    HEIGHT --> TEXT_ID
+    WIDTH --> TEXT_ID
+
+    TEMPORAL --> IMG_ID
+    HEIGHT --> IMG_ID
+    WIDTH --> IMG_ID
+
+    TEMPORAL --> VID_ID
+    HEIGHT --> VID_ID
+    WIDTH --> VID_ID
+
+    TEXT_INPUT --> TEXT_ID
+    TEXT_ID --> TEXT_ROPE
+    TEXT_ROPE --> TEXT_OUT
+
+    IMG_INPUT --> IMG_ID
+    IMG_ID --> IMG_ROPE
+    IMG_ROPE --> IMG_OUT
+
+    VID_INPUT --> VID_ID
+    VID_ID --> VID_ROPE
+    VID_ROPE --> VID_OUT
+
+    TEXT_OUT --> UNIFIED
+    IMG_OUT --> UNIFIED
+    VID_OUT --> UNIFIED
+
+    style MROPE_Architecture fill:#e2e3e5
+    style Decomposition fill:#fff3cd
+    style TextMode fill:#d1ecf1
+    style ImageMode fill:#d4edda
+    style VideoMode fill:#ffe6cc
+    </div>
+
+    <h2 style="margin-top: 40px;">Video Processing Pipeline</h2>
+    <div class="mermaid">
+graph LR
+    subgraph VideoProcessing["Video Understanding Pipeline"]
+        VIDEO_IN["Video Input<br/>Duration: L seconds<br/>Resolution: H×W"]
+
+        SAMPLE["Frame Sampling<br/>Rate: 2 fps<br/>Total frames: L×2"]
+
+        subgraph FrameProcessing["Per-Frame Processing"]
+            FRAME["Frame t<br/>H×W×3"]
+            PATCH_F["Patch Extraction<br/>(H/14)×(W/14) patches"]
+            VIT_F["ViT Encoding<br/>with 2D-RoPE<br/>pos = (h, w)"]
+            FEAT_F["Features per frame<br/>~(H/14)×(W/14)/4 tokens"]
+        end
+
+        TOKEN_COUNT["Token Budget Check<br/>Max: 16,384 tokens<br/>Current = frames × tokens/frame"]
+
+        ADJUST["Dynamic Adjustment<br/>If exceeds budget:<br/>Option 1: Lower resolution<br/>Option 2: Reduce frame count"]
+
+        TEMPORAL["Add Temporal Info<br/>M-RoPE with (t, h, w)<br/>t = frame index"]
+
+        SEQUENCE["Video Token Sequence<br/>[F1_tokens; F2_tokens; ...; Fn_tokens]"]
+
+        LLM_VIDEO["LLM Processing<br/>Qwen2-72B with M-RoPE<br/>Understands spatiotemporal relations"]
+
+        VIDEO_OUT["Video Understanding<br/>Temporal reasoning<br/>Event detection<br/>Object tracking"]
+    end
+
+    VIDEO_IN --> SAMPLE
+    SAMPLE --> FRAME
+    FRAME --> PATCH_F
+    PATCH_F --> VIT_F
+    VIT_F --> FEAT_F
+    FEAT_F --> TOKEN_COUNT
+
+    TOKEN_COUNT -->|"Within budget"| TEMPORAL
+    TOKEN_COUNT -->|"Exceeds budget"| ADJUST
+    ADJUST --> TEMPORAL
+
+    TEMPORAL --> SEQUENCE
+    SEQUENCE --> LLM_VIDEO
+    LLM_VIDEO --> VIDEO_OUT
+
+    style VideoProcessing fill:#e2e3e5
+    style FrameProcessing fill:#d4edda
+    style TOKEN_COUNT fill:#fff3cd
+    style ADJUST fill:#f8d7da
+    </div>
+
+    <h2 style="margin-top: 40px;">Training Pipeline</h2>
+    <div class="mermaid">
+graph TB
+    subgraph Training["Three-Stage Training Strategy"]
+
+        subgraph Stage1["Stage 1: Vision Encoder Training"]
+            S1_DATA["Data: ~600B tokens<br/>Image-text pairs<br/>OCR datasets<br/>Classification data"]
+            S1_FREEZE["Freeze: LLM<br/>Train: ViT only"]
+            S1_INIT["Initialize:<br/>LLM ← Qwen2<br/>ViT ← DFN + RoPE-2D"]
+            S1_TASK["Tasks:<br/>Image-text matching<br/>OCR recognition<br/>Visual understanding"]
+            S1_OUT["Output:<br/>Trained ViT-675M<br/>with 2D-RoPE"]
+        end
+
+        subgraph Stage2["Stage 2: Joint Training"]
+            S2_DATA["Data: ~800B tokens<br/>Total: 1.4T tokens<br/>Mixed modalities<br/>VQA, documents, videos"]
+            S2_UNFREEZE["Unfreeze: All parameters<br/>Train: ViT + LLM"]
+            S2_SUPER["Supervision:<br/>Only on text tokens<br/>Vision provides context"]
+            S2_MIX["Data Mix:<br/>Image-text articles<br/>Video dialogues<br/>Knowledge bases"]
+            S2_OUT["Output:<br/>Unified multimodal model<br/>with M-RoPE"]
+        end
+
+        subgraph Stage3["Stage 3: Instruction Fine-Tuning"]
+            S3_DATA["Data:<br/>Instruction-following<br/>ChatML format<br/>High-quality QA"]
+            S3_FREEZE2["Freeze: ViT<br/>Fine-tune: LLM only"]
+            S3_TASK2["Tasks:<br/>Image QA<br/>Document parsing<br/>Video understanding<br/>Agent interactions"]
+            S3_OUT["Output:<br/>Qwen2-VL-72B<br/>Production-ready"]
+        end
+
+        INFRA["Training Infrastructure:<br/>Alibaba Cloud PAI-Lingjun<br/>3D Parallelism (Data+Tensor+Pipeline)<br/>DeepSpeed Zero-1<br/>Flash-Attention<br/>PyTorch 2.1.2 + CUDA 11.8"]
+    end
+
+    S1_DATA --> S1_FREEZE
+    S1_FREEZE --> S1_INIT
+    S1_INIT --> S1_TASK
+    S1_TASK --> S1_OUT
+
+    S1_OUT --> S2_DATA
+    S2_DATA --> S2_UNFREEZE
+    S2_UNFREEZE --> S2_SUPER
+    S2_SUPER --> S2_MIX
+    S2_MIX --> S2_OUT
+
+    S2_OUT --> S3_DATA
+    S3_DATA --> S3_FREEZE2
+    S3_FREEZE2 --> S3_TASK2
+    S3_TASK2 --> S3_OUT
+
+    S3_OUT --> INFRA
+
+    style Training fill:#e2e3e5
+    style Stage1 fill:#d4edda
+    style Stage2 fill:#fff3cd
+    style Stage3 fill:#d1ecf1
+    style INFRA fill:#f8d7da
+    </div>
+
+    <div class="legend">
+        <h3>Key Parameters and Dimensions</h3>
+        <ul>
+            <li><strong>Model Variants</strong>:
+                <ul>
+                    <li>Qwen2-VL-2B: 1.5B LLM + 675M ViT = 2.2B total</li>
+                    <li>Qwen2-VL-7B: 7B LLM + 675M ViT = 7.7B total</li>
+                    <li>Qwen2-VL-72B: 72B LLM + 675M ViT = 72.7B total</li>
+                </ul>
+            </li>
+            <li><strong>Vision Encoder (ViT-675M)</strong>:
+                <ul>
+                    <li>Patch size: 14×14</li>
+                    <li>Position encoding: 2D-RoPE</li>
+                    <li>Video support: Depth-2 3D convolution</li>
+                    <li>Base model: DFN ViT with modifications</li>
+                </ul>
+            </li>
+            <li><strong>Cross-Modal Connector</strong>:
+                <ul>
+                    <li>Architecture: Simple MLP</li>
+                    <li>Compression: 2×2 pooling (4× reduction)</li>
+                    <li>Example: 256 patches → 64 tokens</li>
+                </ul>
+            </li>
+            <li><strong>M-RoPE Decomposition</strong>:
+                <ul>
+                    <li>Dimension split: d/3 (temporal) + d/3 (height) + d/3 (width)</li>
+                    <li>Text IDs: (t, t, t) - uniform across dims</li>
+                    <li>Image IDs: (0, h, w) - spatial only</li>
+                    <li>Video IDs: (t, h, w) - full 3D</li>
+                </ul>
+            </li>
+            <li><strong>Dynamic Resolution Examples</strong>:
+                <ul>
+                    <li>224×224: 16×16 = 256 patches → 64 tokens</li>
+                    <li>448×448: 32×32 = 1024 patches → 256 tokens</li>
+                    <li>896×896: 64×64 = 4096 patches → 1024 tokens</li>
+                    <li>1920×1080: 137×77 ≈ 10549 patches → 2637 tokens</li>
+                </ul>
+            </li>
+            <li><strong>Video Processing</strong>:
+                <ul>
+                    <li>Sampling rate: 2 fps</li>
+                    <li>Max tokens: 16,384 per video</li>
+                    <li>Max duration: 20+ minutes (with dynamic resolution)</li>
+                    <li>Frame treatment: Images as 2 identical frames</li>
+                </ul>
+            </li>
+            <li><strong>Training Data</strong>:
+                <ul>
+                    <li>Stage 1: ~600B tokens (vision encoder)</li>
+                    <li>Stage 2: ~800B tokens (joint training)</li>
+                    <li>Total pretraining: 1.4 trillion tokens</li>
+                    <li>Knowledge cutoff: June 2023</li>
+                </ul>
+            </li>
+        </ul>
+    </div>
+
+    <div class="legend">
+        <h3>Performance Highlights</h3>
+        <ul>
+            <li><strong>Document Understanding</strong>: DocVQA 96.5% (SOTA, beats GPT-4o's 92.8%)</li>
+            <li><strong>OCR Performance</strong>: OCRBench 877 points (beats GPT-4o's 736)</li>
+            <li><strong>Chart Understanding</strong>: ChartQA 88.3% (SOTA)</li>
+            <li><strong>Mathematical Reasoning</strong>: MathVista 70.5% (SOTA)</li>
+            <li><strong>Real-World QA</strong>: RealWorldQA 77.8% (SOTA)</li>
+            <li><strong>General Benchmarks</strong>:
+                <ul>
+                    <li>MMBench-EN: 86.5%</li>
+                    <li>MMStar: 68.3%</li>
+                    <li>TextVQA: 85.5%</li>
+                    <li>InfoVQA: 84.5%</li>
+                </ul>
+            </li>
+            <li><strong>Multilingual OCR</strong>:
+                <ul>
+                    <li>Korean: 94.5% (+6.7% vs GPT-4o)</li>
+                    <li>Japanese: 93.4% (+5.1%)</li>
+                    <li>Italian: 89.8% (+15.7%)</li>
+                    <li>French: 94.1% (+4.4%)</li>
+                </ul>
+            </li>
+            <li><strong>Key Strengths</strong>:
+                <ul>
+                    <li>Best-in-class document and OCR understanding</li>
+                    <li>Excellent multilingual support</li>
+                    <li>Unified image and video processing</li>
+                    <li>Open-weight model (publicly available)</li>
+                    <li>Efficient dynamic resolution handling</li>
+                </ul>
+            </li>
+            <li><strong>Deployment</strong>:
+                <ul>
+                    <li>72B model: Requires A100 80GB × 4+</li>
+                    <li>7B model: Single A100 40GB or RTX 4090 24GB</li>
+                    <li>2B model: RTX 3090 24GB</li>
+                    <li>Supports INT8/INT4 quantization</li>
+                </ul>
+            </li>
+        </ul>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+    </script>
+</body>
+</html>

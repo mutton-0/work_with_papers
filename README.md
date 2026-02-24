@@ -10,15 +10,37 @@
 - 收集和总结大模型训练的最佳实践
 - 生成结构化的论文笔记和架构流程图
 
+## 当前进度 (2026-02-25)
+
+### Task 1: VLA模型追踪
+已完成 2/5 个VLA的分析:
+- ✅ No1_InternVL3-78B (已完成)
+  - 论文: InternVL-X, InternVL, InternVLA-A1
+  - 笔记: analysis/after_read_paper.md
+  - 流程图: analysis/analyse.html
+- ✅ No2_Qwen2-VL-72B (已完成)
+  - 论文: Qwen2-VL Technical Report
+  - 笔记: analysis/after_read_paper.md
+  - 流程图: analysis/analyse.html
+- ⏸ No3_LLaVA-OneVision-72B (待处理)
+- ⏸ No4_GPT-4V (待处理)
+- ⏸ No5_Gemini-Pro-Vision (待处理)
+
+### Task 2: Encoder架构追踪
+⏸ 待初始化
+
+### Task 3: 训练流程追踪
+⏸ 待初始化
+
 ## 快速开始
 
 ### 执行完整工作流
 ```bash
-cd /mnt/data/styspace/work_with_paper
+cd /Users/mut/Documents/drl/work_with_paper
 # 查看主执行入口
 cat run.md
-# 或使用脚本（如果实现）
-# bash scripts/run_all.sh
+# 使用自动化脚本
+bash scripts/run_all.sh
 ```
 
 ### 执行单个任务
@@ -295,4 +317,5 @@ python scripts/verify_sources.py --all --report docs/verification_report.md
 
 ---
 
-最后更新: 2026-02-24
+最后更新: 2026-02-25
+当前断点: 已完成 InternVL3-78B 和 Qwen2-VL-72B 的完整分析

@@ -4,7 +4,7 @@
 
 set -e
 
-WORK_DIR="/mnt/data/styspace/work_with_paper"
+WORK_DIR="/Users/mut/Documents/drl/work_with_paper"
 LOG_DIR="$WORK_DIR/logs"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 LOG_FILE="$LOG_DIR/run_all_${TIMESTAMP}.log"
@@ -31,7 +31,7 @@ cd "$WORK_DIR/task_1_vla"
 
 if [ -f "scripts/fetch_leaderboard.py" ]; then
     log "执行: 获取VLA排行榜..."
-    python scripts/fetch_leaderboard.py 2>&1 | tee -a "$LOG_FILE" || log "警告: fetch_leaderboard.py 执行失败"
+    python3 scripts/fetch_leaderboard.py 2>&1 | tee -a "$LOG_FILE" || log "警告: fetch_leaderboard.py 执行失败"
 else
     log "跳过: scripts/fetch_leaderboard.py 不存在"
 fi
@@ -51,7 +51,7 @@ cd "$WORK_DIR/task_2_encoder"
 
 if [ -f "scripts/track_updates.py" ]; then
     log "执行: 追踪Encoder更新..."
-    python scripts/track_updates.py 2>&1 | tee -a "$LOG_FILE" || log "警告: track_updates.py 执行失败"
+    python3 scripts/track_updates.py 2>&1 | tee -a "$LOG_FILE" || log "警告: track_updates.py 执行失败"
 else
     log "提示: scripts/track_updates.py 待实现"
 fi
@@ -64,7 +64,7 @@ cd "$WORK_DIR/task_3_train_process"
 
 if [ -f "scripts/update_training.py" ]; then
     log "执行: 更新训练技术..."
-    python scripts/update_training.py 2>&1 | tee -a "$LOG_FILE" || log "警告: update_training.py 执行失败"
+    python3 scripts/update_training.py 2>&1 | tee -a "$LOG_FILE" || log "警告: update_training.py 执行失败"
 else
     log "提示: scripts/update_training.py 待实现"
 fi
@@ -77,7 +77,7 @@ cd "$WORK_DIR"
 
 if [ -f "scripts/generate_report.py" ]; then
     log "执行: 生成报告..."
-    python scripts/generate_report.py --output progress_report.md 2>&1 | tee -a "$LOG_FILE" || log "警告: generate_report.py 执行失败"
+    python3 scripts/generate_report.py --output progress_report.md 2>&1 | tee -a "$LOG_FILE" || log "警告: generate_report.py 执行失败"
 else
     log "提示: scripts/generate_report.py 待实现"
 fi
@@ -91,5 +91,5 @@ log "日志保存在: $LOG_FILE"
 log ""
 log "下一步:"
 log "  1. 查看日志: cat $LOG_FILE"
-log "  2. 检查状态: python scripts/check_status.py"
+log "  2. 检查状态: python3 scripts/check_status.py"
 log "  3. 查看报告: cat progress_report.md"

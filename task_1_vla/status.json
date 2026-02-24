@@ -1,0 +1,36 @@
+{
+  "last_update": "2026-02-25T01:47:40.127179",
+  "leaderboard_url": "https://huggingface.co/spaces/opencompass/open_vlm_leaderboard",
+  "vlas": [
+    {
+      "rank": 1,
+      "name": "InternVL3-78B",
+      "score": 85.3,
+      "folder": "No1_InternVL3-78B"
+    },
+    {
+      "rank": 2,
+      "name": "Qwen2-VL-72B",
+      "score": 84.1,
+      "folder": "No2_Qwen2-VL-72B"
+    },
+    {
+      "rank": 3,
+      "name": "LLaVA-OneVision-72B",
+      "score": 82.5,
+      "folder": "No3_LLaVA-OneVision-72B"
+    },
+    {
+      "rank": 4,
+      "name": "GPT-4V",
+      "score": 81.2,
+      "folder": "No4_GPT-4V"
+    },
+    {
+      "rank": 5,
+      "name": "Gemini-Pro-Vision",
+      "score": 80.8,
+      "folder": "No5_Gemini-Pro-Vision"
+    }
+  ]
+}
