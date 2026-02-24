@@ -1,0 +1,373 @@
+# 参考资源列表
+# 用于维护所有任务的数据源、文献来源、工具网站等
+# 新增资源时请按照现有格式添加，并标注添加日期
+
+meta:
+  version: "1.0"
+  last_update: "2026-02-24"
+  description: "VLA/Encoder/训练流程追踪的参考资源"
+
+# ============================================================
+# Task 1: VLA模型追踪
+# ============================================================
+task_1_vla:
+
+  # 主要数据源
+  primary_sources:
+    - name: "HuggingFace Open VLM Leaderboard"
+      url: "https://huggingface.co/spaces/opencompass/open_vlm_leaderboard"
+      type: "leaderboard"
+      description: "VLM模型排行榜，主要数据源"
+      update_frequency: "daily"
+      api_available: false
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "VLMEvalKit"
+      url: "https://github.com/open-compass/VLMEvalKit"
+      type: "evaluation_toolkit"
+      description: "VLM评测工具，了解评测标准"
+      update_frequency: "weekly"
+      api_available: true
+      status: "active"
+      added: "2026-02-24"
+
+  # 论文搜索源
+  paper_sources:
+    - name: "arXiv"
+      url: "https://arxiv.org/"
+      search_url: "https://arxiv.org/search/"
+      api_url: "https://export.arxiv.org/api/query"
+      type: "preprint_archive"
+      description: "主要论文来源"
+      has_api: true
+      rate_limit: "1 request/3 seconds"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "Papers with Code"
+      url: "https://paperswithcode.com/"
+      search_url: "https://paperswithcode.com/search"
+      type: "paper_repository"
+      description: "论文+代码，方便找官方实现"
+      has_api: true
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "Google Scholar"
+      url: "https://scholar.google.com/"
+      type: "academic_search"
+      description: "学术搜索引擎"
+      has_api: false
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "Semantic Scholar"
+      url: "https://www.semanticscholar.org/"
+      api_url: "https://api.semanticscholar.org/"
+      type: "academic_search"
+      description: "AI驱动的学术搜索"
+      has_api: true
+      rate_limit: "100 requests/5 minutes"
+      status: "active"
+      added: "2026-02-24"
+
+  # 模型仓库
+  model_repositories:
+    - name: "HuggingFace Model Hub"
+      url: "https://huggingface.co/models"
+      search_url: "https://huggingface.co/models?pipeline_tag=visual-question-answering"
+      type: "model_hub"
+      description: "模型权重和Model Card"
+      has_api: true
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "ModelScope"
+      url: "https://modelscope.cn/"
+      type: "model_hub"
+      description: "国内模型仓库"
+      has_api: true
+      status: "active"
+      added: "2026-02-24"
+
+  # 代码仓库
+  code_repositories:
+    - name: "GitHub"
+      url: "https://github.com/"
+      search_url: "https://github.com/search"
+      api_url: "https://api.github.com/"
+      type: "code_repository"
+      description: "主要代码来源"
+      has_api: true
+      rate_limit: "5000 requests/hour (authenticated)"
+      status: "active"
+      added: "2026-02-24"
+
+# ============================================================
+# Task 2: Encoder架构追踪
+# ============================================================
+task_2_encoder:
+
+  # 官方仓库
+  official_repos:
+    - name: "Vision Transformer (ViT)"
+      url: "https://github.com/google-research/vision_transformer"
+      paper: "https://arxiv.org/abs/2010.11929"
+      organization: "Google Research"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "CLIP"
+      url: "https://github.com/openai/CLIP"
+      paper: "https://arxiv.org/abs/2103.00020"
+      organization: "OpenAI"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "OpenCLIP"
+      url: "https://github.com/mlfoundations/open_clip"
+      paper: "https://arxiv.org/abs/2212.07143"
+      organization: "ML Foundations"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "DINOv2"
+      url: "https://github.com/facebookresearch/dinov2"
+      paper: "https://arxiv.org/abs/2304.07193"
+      organization: "Meta AI"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "MAE"
+      url: "https://github.com/facebookresearch/mae"
+      paper: "https://arxiv.org/abs/2111.06377"
+      organization: "Meta AI"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "EVA"
+      url: "https://github.com/baaivision/EVA"
+      paper: "https://arxiv.org/abs/2211.07636"
+      organization: "BAAI"
+      status: "active"
+      added: "2026-02-24"
+
+  # 基准测试
+  benchmarks:
+    - name: "ImageNet"
+      url: "https://www.image-net.org/"
+      type: "image_classification"
+      description: "经典视觉分类基准"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "VTAB"
+      url: "https://github.com/google-research/task_adaptation"
+      type: "visual_task_adaptation"
+      description: "视觉任务适应基准"
+      status: "active"
+      added: "2026-02-24"
+
+  # 文献追踪
+  paper_venues:
+    - name: "CVPR"
+      url: "https://cvpr.thecvf.com/"
+      type: "conference"
+      description: "计算机视觉顶会"
+      frequency: "annual"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "ICCV"
+      url: "https://iccv.thecvf.com/"
+      type: "conference"
+      description: "计算机视觉顶会"
+      frequency: "biennial"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "ECCV"
+      url: "https://eccv.ecva.net/"
+      type: "conference"
+      description: "欧洲计算机视觉会议"
+      frequency: "biennial"
+      status: "active"
+      added: "2026-02-24"
+
+# ============================================================
+# Task 3: 训练流程追踪
+# ============================================================
+task_3_train_process:
+
+  # 官方文档
+  official_docs:
+    - name: "PyTorch Distributed"
+      url: "https://pytorch.org/tutorials/beginner/dist_overview.html"
+      type: "documentation"
+      description: "PyTorch分布式训练文档"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "PyTorch FSDP"
+      url: "https://pytorch.org/tutorials/intermediate/FSDP_tutorial.html"
+      type: "documentation"
+      description: "FSDP使用指南"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "DeepSpeed"
+      url: "https://www.deepspeed.ai/"
+      docs_url: "https://deepspeed.readthedocs.io/"
+      github: "https://github.com/microsoft/DeepSpeed"
+      type: "framework"
+      description: "微软DeepSpeed训练框架"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "HuggingFace PEFT"
+      url: "https://huggingface.co/docs/peft/"
+      github: "https://github.com/huggingface/peft"
+      type: "library"
+      description: "参数高效微调库"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "Megatron-LM"
+      url: "https://github.com/NVIDIA/Megatron-LM"
+      type: "framework"
+      description: "NVIDIA大模型训练框架"
+      status: "active"
+      added: "2026-02-24"
+
+  # 技术博客
+  tech_blogs:
+    - name: "OpenAI Blog"
+      url: "https://openai.com/blog/"
+      type: "blog"
+      description: "OpenAI技术博客"
+      rss: "https://openai.com/blog/rss/"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "Meta AI Blog"
+      url: "https://ai.meta.com/blog/"
+      type: "blog"
+      description: "Meta AI技术博客"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "Google AI Blog"
+      url: "https://blog.research.google/"
+      type: "blog"
+      description: "Google AI技术博客"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "HuggingFace Blog"
+      url: "https://huggingface.co/blog"
+      type: "blog"
+      description: "HuggingFace技术博客"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "Weights & Biases Blog"
+      url: "https://wandb.ai/site/articles"
+      type: "blog"
+      description: "W&B训练技巧和案例"
+      status: "active"
+      added: "2026-02-24"
+
+  # 论文集合
+  paper_collections:
+    - name: "NeurIPS"
+      url: "https://nips.cc/"
+      type: "conference"
+      description: "机器学习顶会"
+      frequency: "annual"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "ICML"
+      url: "https://icml.cc/"
+      type: "conference"
+      description: "机器学习顶会"
+      frequency: "annual"
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "ICLR"
+      url: "https://iclr.cc/"
+      type: "conference"
+      description: "表示学习会议"
+      frequency: "annual"
+      status: "active"
+      added: "2026-02-24"
+
+# ============================================================
+# 通用工具
+# ============================================================
+common_tools:
+
+  # 实验管理
+  experiment_tracking:
+    - name: "Weights & Biases"
+      url: "https://wandb.ai/"
+      type: "experiment_tracking"
+      description: "实验追踪和可视化"
+      has_api: true
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "MLflow"
+      url: "https://mlflow.org/"
+      github: "https://github.com/mlflow/mlflow"
+      type: "experiment_tracking"
+      description: "开源实验追踪"
+      has_api: true
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "TensorBoard"
+      url: "https://www.tensorflow.org/tensorboard"
+      type: "visualization"
+      description: "训练可视化工具"
+      status: "active"
+      added: "2026-02-24"
+
+  # 文献管理
+  reference_management:
+    - name: "Zotero"
+      url: "https://www.zotero.org/"
+      type: "reference_manager"
+      description: "开源文献管理"
+      has_api: true
+      status: "active"
+      added: "2026-02-24"
+
+    - name: "Connected Papers"
+      url: "https://www.connectedpapers.com/"
+      type: "paper_discovery"
+      description: "论文关系图谱"
+      status: "active"
+      added: "2026-02-24"
+
+# ============================================================
+# 资源添加指南
+# ============================================================
+#
+# 添加新资源时请遵循以下格式：
+#
+# - name: "资源名称"
+#   url: "主URL"
+#   type: "资源类型" (leaderboard/paper_repository/blog/framework等)
+#   description: "简短描述"
+#   has_api: true/false  (如果有API)
+#   api_url: "API地址" (可选)
+#   rate_limit: "速率限制" (如果有)
+#   status: "active/deprecated/inactive"
+#   added: "YYYY-MM-DD"
+#   updated: "YYYY-MM-DD" (如果有更新)
+#   notes: "额外说明" (可选)
+#
+# ============================================================

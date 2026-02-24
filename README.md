@@ -225,12 +225,69 @@ chmod +x task_*/scripts/*.py
 - 更新训练技巧
 - 完善文档
 
-## 相关资源
+## 参考资源管理
 
-- HuggingFace Open VLM Leaderboard: https://huggingface.co/spaces/opencompass/open_vlm_leaderboard
-- VLMEvalKit: https://github.com/open-compass/VLMEvalKit
-- Papers with Code: https://paperswithcode.com/
-- arXiv: https://arxiv.org/
+### 资源列表
+所有参考资源维护在 `docs/references.yaml`：
+- Task 1: VLA数据源、论文搜索、模型仓库
+- Task 2: Encoder官方仓库、基准测试
+- Task 3: 训练框架、技术博客、会议
+
+查看： `cat docs/references.yaml`
+
+### 文献来源验证
+
+使用验证脚本防止AI幻觉：
+
+```bash
+# 验证所有任务
+python scripts/verify_sources.py --all
+
+# 验证单个任务
+python scripts/verify_sources.py --task task_1_vla
+
+# 生成报告
+python scripts/verify_sources.py --all --report docs/verification_report.md
+```
+
+**验证内容**:
+- URL可访问性
+- arXiv ID真实性
+- GitHub仓库存在性
+
+详细指南: [docs/references_guide.md](docs/references_guide.md)
+
+## 防止AI幻觉
+
+### 最佳实践
+1. **验证所有链接** - 使用 `verify_sources.py`
+2. **标注来源** - 明确论文、代码、数据来源
+3. **人工复核** - 对关键信息进行人工确认
+4. **版本追踪** - 记录文档验证状态
+
+### 质量检查
+每次完成文档后：
+- [ ] 运行验证脚本
+- [ ] 手动访问关键链接
+- [ ] 确认论文标题匹配
+- [ ] 检查性能数据来源
+
+## 快速链接
+
+- [HuggingFace Open VLM Leaderboard](https://huggingface.co/spaces/opencompass/open_vlm_leaderboard)
+- [VLMEvalKit](https://github.com/open-compass/VLMEvalKit)
+- [Papers with Code](https://paperswithcode.com/)
+- [arXiv](https://arxiv.org/)
+
+更多资源参见: [docs/references.yaml](docs/references.yaml)
+
+## 文档
+
+- [主执行入口](run.md) - 如何运行工作流
+- [项目指导](/.claude/CLAUDE.md) - 总体设计和规范
+- [参考资源管理](docs/references_guide.md) - 资源维护指南
+- [变更日志](docs/changelog.md) - 项目更新记录
+- [对话记录](docs/conversation_history.md) - 开发过程记录
 
 ## 联系方式
 

@@ -191,4 +191,111 @@
 
 ---
 
+## 2026-02-24 (下午) - 添加参考资源管理和验证机制
+
+### 新增
+
+#### 文档
+- 创建 `docs/conversation_history.md` - 对话记录保存
+  - 记录项目初始化过程
+  - 保留关键决策和讨论
+  - 便于回顾和知识传承
+
+- 创建 `docs/references.yaml` - 参考资源列表
+  - Task 1: VLA数据源（排行榜、论文搜索、模型仓库）
+  - Task 2: Encoder资源（官方仓库、基准测试）
+  - Task 3: 训练资源（框架文档、技术博客、会议）
+  - 通用工具（实验管理、文献管理）
+  - 包含40+优质资源链接
+
+- 创建 `docs/references_guide.md` - 资源管理指南
+  - 如何添加新资源
+  - 如何验证文献来源
+  - 防止AI幻觉的最佳实践
+  - 工作流集成建议
+
+#### 脚本
+- 创建 `scripts/verify_sources.py` - 文献来源验证脚本
+  - 验证URL可访问性
+  - 检查arXiv ID真实性
+  - 验证GitHub仓库存在性
+  - 生成详细验证报告
+  - 支持单文件、单任务、全量验证
+
+#### 配置
+- 创建 `requirements.txt` - Python依赖列表
+  - requests - HTTP请求
+  - pyyaml - YAML解析
+  - beautifulsoup4 - 网页解析
+
+### 改进
+
+#### README.md
+- 添加"参考资源管理"章节
+- 添加"防止AI幻觉"章节
+- 添加验证脚本使用说明
+- 添加质量检查清单
+- 新增文档快速链接
+
+### 功能
+
+1. **可维护的资源列表**
+   - YAML格式，易于编辑
+   - 结构化分类
+   - 包含状态和更新日期
+   - 支持API信息记录
+
+2. **自动化验证**
+   - URL可访问性检查
+   - arXiv论文真实性验证
+   - GitHub仓库存在性验证
+   - 生成markdown格式报告
+
+3. **防幻觉机制**
+   - 执行后自动验证
+   - 多重验证策略
+   - 可疑内容标记规范
+   - 质量检查清单
+
+### 使用场景
+
+1. **添加新资源**
+   ```bash
+   # 编辑 docs/references.yaml
+   vim docs/references.yaml
+   ```
+
+2. **验证文献来源**
+   ```bash
+   # 验证所有任务
+   python scripts/verify_sources.py --all --report docs/verification_report.md
+   ```
+
+3. **Git提交前检查**
+   ```bash
+   # 确保所有链接有效
+   python scripts/verify_sources.py --all
+   git add .
+   git commit -m "..."
+   ```
+
+### 质量保证
+
+通过以下机制防止AI幻觉：
+- ✓ URL自动验证
+- ✓ arXiv ID真实性检查
+- ✓ GitHub仓库验证
+- ✓ 生成详细报告
+- ✓ 标注来源规范
+- ✓ 多重验证建议
+
+### 待办事项
+
+- [ ] 安装Python依赖: `pip install -r requirements.txt`
+- [ ] 测试验证脚本
+- [ ] 补充更多参考资源
+- [ ] 集成到CI/CD流程
+
+---
+
 最后更新: 2026-02-24
