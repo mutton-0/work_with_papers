@@ -19,7 +19,7 @@ description: 检查任务状态：查看所有任务的执行状态、最后更�
 当用户调用 `/check-status` 时，执行以下命令：
 
 ```bash
-cd /Users/mut/Documents/drl_sh/work_with_paper && bash run.sh status
+bash run.sh status
 ```
 
 ## 预计时间

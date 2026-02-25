@@ -19,7 +19,7 @@ description: 执行 Task 1 - VLA模型追踪：自动追踪 HuggingFace VLM 排�
 当用户调用 `/task1` 时，执行以下命令：
 
 ```bash
-cd /Users/mut/Documents/drl_sh/work_with_paper && bash run.sh task1
+bash run.sh task1
 ```
 
 ## 预计时间

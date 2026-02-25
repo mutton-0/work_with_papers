@@ -19,7 +19,7 @@ description: 运行所有任务：并行执行 Task 1、Task 2、Task 3，完整
 当用户调用 `/run-all` 时，执行以下命令：
 
 ```bash
-cd /Users/mut/Documents/drl_sh/work_with_paper && bash run.sh all
+bash run.sh all
 ```
 
 ## 预计时间

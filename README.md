@@ -34,7 +34,7 @@
 
 ## 快速开始
 
-**推荐方式 - 使用 Skills（斜杠命令）：**
+使用 Skills（斜杠命令）：
 ```
 /task1          # VLA模型追踪
 /task2          # Encoder架构追踪
@@ -43,7 +43,7 @@
 /check-status   # 查看状态
 ```
 
-**备用方式 - 命令行执行：**
+命令行执行：
 ```bash
 cd /Users/mut/Documents/drl_sh/work_with_paper
 
@@ -62,7 +62,50 @@ cd /Users/mut/Documents/drl_sh/work_with_paper
 ./run.sh help
 ```
 
-**查看详细说明：**[run.md](run.md) - 完整执行指南和高级配置
+详细说明：[run.md](run.md)
+
+## 快速下载论文
+
+使用 task_auto 下载和分析论文。
+
+### 简化参数格式
+```
+/task_auto -link {url1,url2,url3} -dir task_1_vla
+```
+
+示例：
+```
+/task_auto -link {https://arxiv.org/abs/2312.14238,https://arxiv.org/abs/2508.02324} -dir task_1_vla
+```
+
+生成结果：
+- `task_1_vla/arxiv-2312.14238/` - 包含 PDF 和分析指导
+- `task_1_vla/arxiv-2508.02324/` - 包含 PDF 和分析指导
+
+### 命令行方式
+```bash
+# 简化参数格式
+bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir task_1_vla
+
+# 提取标题作为文件夹名
+bash scripts/run_task_auto_batch.sh task_1_vla url1 url2 url3
+
+# 单个论文，手动命名
+bash scripts/run_task_auto.sh <url> <folder_name> task_1_vla
+```
+
+### 三种模式对比
+
+| 模式 | 命名方式 | 速度 | 适用场景 |
+|------|---------|------|---------|
+| 简化参数 | `arxiv-2312.14238` | 最快 | 日常批量下载 |
+| 提取标题 | `internvl3-scaling-vision` | 较慢 | 文献调研 |
+| 手动命名 | 自定义 | 快 | 版本追踪 |
+
+详细指南：
+- [快速开始](docs/task_auto_quickstart.md)
+- [完整指南](docs/task_auto_guide.md)
+- [使用案例](docs/task_auto_examples.md)
 
 ## 项目结构
 
@@ -86,6 +129,9 @@ work_with_paper/
 │   ├── run_task1.sh          # 运行 Task 1
 │   ├── run_task2.sh          # 运行 Task 2
 │   ├── run_task3.sh          # 运行 Task 3
+│   ├── run_task_auto_simple.sh   # 批量下载论文（简化参数）
+│   ├── run_task_auto_batch.sh    # 批量下载论文（提取标题）
+│   ├── run_task_auto.sh          # 单个论文下载
 │   ├── check_status.py       # 状态检查
 │   └── interactive_run.sh    # 交互式选择
 ├── task_1_vla/                # VLA模型追踪
@@ -112,6 +158,24 @@ work_with_paper/
 ```
 
 ## 核心功能
+
+### 0. 论文下载 (task_auto)
+下载和分析任意论文。
+
+- 支持单个或批量 PDF 链接
+- 三种命名模式：简化（arxiv-ID）/ 提取标题 / 手动指定
+- 自动创建标准化目录结构
+- 辅助生成阅读笔记和架构图
+
+使用：
+```
+/task_auto -link {url1,url2} -dir task_1_vla
+```
+
+参考:
+- [快速开始](docs/task_auto_quickstart.md)
+- [完整指南](docs/task_auto_guide.md)
+- [使用案例](docs/task_auto_examples.md)
 
 ### 1. VLA模型追踪 (Task 1)
 - 自动获取HuggingFace Open VLM Leaderboard的Top 5
@@ -296,10 +360,10 @@ python scripts/verify_sources.py --all --report docs/verification_report.md
 ## 防止AI幻觉
 
 ### 最佳实践
-1. **验证所有链接** - 使用 `verify_sources.py`
-2. **标注来源** - 明确论文、代码、数据来源
-3. **人工复核** - 对关键信息进行人工确认
-4. **版本追踪** - 记录文档验证状态
+1. 验证所有链接：使用 `verify_sources.py`
+2. 标注来源：明确论文、代码、数据来源
+3. 人工复核：对关键信息进行人工确认
+4. 版本追踪：记录文档验证状态
 
 ### 质量检查
 每次完成文档后：
@@ -319,10 +383,18 @@ python scripts/verify_sources.py --all --report docs/verification_report.md
 
 ## 文档
 
-- [详细执行指南](run.md) - 完整运行指南和配置
-- [项目指导](.claude/CLAUDE.md) - 总体设计和规范
-- [参考资源管理](docs/references_guide.md) - 资源维护指南
-- [变更日志](docs/changelog.md) - 项目更新记录
+### 主要文档
+- [详细执行指南](run.md)
+- [项目指导](.claude/CLAUDE.md)
+- [参考资源管理](docs/references_guide.md)
+- [变更日志](docs/changelog.md)
+
+### task_auto 文档
+- [快速开始](docs/task_auto_quickstart.md)
+- [完整指南](docs/task_auto_guide.md)
+- [使用案例](docs/task_auto_examples.md)
+- [更新日志](docs/CHANGELOG_task_auto.md)
+- [脚本说明](scripts/README.md)
 
 ## 联系方式
 

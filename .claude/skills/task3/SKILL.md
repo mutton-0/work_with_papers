@@ -19,7 +19,7 @@ description: 执行 Task 3 - 训练流程追踪：追踪大模型训练最新技
 当用户调用 `/task3` 时，执行以下命令：
 
 ```bash
-cd /Users/mut/Documents/drl_sh/work_with_paper && bash run.sh task3
+bash run.sh task3
 ```
 
 ## 预计时间
