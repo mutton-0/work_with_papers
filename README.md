@@ -62,9 +62,7 @@ cd /Users/mut/Documents/drl_sh/work_with_paper
 ./run.sh help
 ```
 
-**更多使用方式：**
-- 快速参考: [QUICKRUN.md](QUICKRUN.md) - 1分钟上手
-- 详细说明: [run.md](run.md) - 完整执行指南
+**查看详细说明：**[run.md](run.md) - 完整执行指南和高级配置
 
 ## 项目结构
 
@@ -101,9 +99,8 @@ work_with_paper/
 │   ├── papers/                # 训练论文
 │   ├── best_practices.md      # 最佳实践
 │   └── README.md
-├── README.md                  # 本文件
-├── QUICKRUN.md                # 快速参考
-├── run.md                     # 详细执行说明
+├── README.md                  # 本文件（项目说明+快速开始）
+├── run.md                     # 详细执行指南
 ├── run.sh                     # 统一执行脚本
 └── requirements.txt           # Python依赖
 ```
@@ -316,8 +313,7 @@ python scripts/verify_sources.py --all --report docs/verification_report.md
 
 ## 文档
 
-- [快速参考](QUICKRUN.md) - 1分钟上手指南
-- [主执行入口](run.md) - 完整运行指南
+- [详细执行指南](run.md) - 完整运行指南和配置
 - [项目指导](.claude/CLAUDE.md) - 总体设计和规范
 - [参考资源管理](docs/references_guide.md) - 资源维护指南
 - [变更日志](docs/changelog.md) - 项目更新记录
