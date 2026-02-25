@@ -4,7 +4,8 @@
 
 set -e
 
-WORK_DIR="/Users/mut/Documents/drl/work_with_paper"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK_DIR="$(dirname "$SCRIPT_DIR")"
 LOG_DIR="$WORK_DIR/logs"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 LOG_FILE="$LOG_DIR/run_all_${TIMESTAMP}.log"
