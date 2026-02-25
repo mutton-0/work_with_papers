@@ -4,22 +4,49 @@
 
 ## 快速开始
 
-### 执行完整工作流
-运行所有任务并生成最新进展报告：
+### 执行模式选择
+
+**选择1: 执行所有任务**
 ```bash
-cd /mnt/data/styspace/work_with_paper
+cd /Users/mut/Documents/drl_sh/work_with_paper
 bash scripts/run_all.sh
 ```
 
-### 执行单个任务
-根据需要执行特定任务：
+**选择2: 仅执行 Task 1 (VLA模型追踪)**
+```bash
+cd /Users/mut/Documents/drl_sh/work_with_paper
+bash scripts/run_task1.sh
+```
+
+**选择3: 仅执行 Task 2 (Encoder架构追踪)**
+```bash
+cd /Users/mut/Documents/drl_sh/work_with_paper
+bash scripts/run_task2.sh
+```
+
+**选择4: 仅执行 Task 3 (训练流程追踪)**
+```bash
+cd /Users/mut/Documents/drl_sh/work_with_paper
+bash scripts/run_task3.sh
+```
+
+**选择5: 交互式选择任务**
+```bash
+cd /Users/mut/Documents/drl_sh/work_with_paper
+bash scripts/interactive_run.sh
+```
+
+### 执行单个任务的详细方式
 
 #### Task 1: VLA模型追踪
 ```bash
-# 方式1: 使用Claude Code skill
+# 方式1: 使用专用脚本(推荐)
+bash scripts/run_task1.sh
+
+# 方式2: 使用Claude Code skill
 /task-1-vla-update
 
-# 方式2: 手动执行
+# 方式3: 手动执行
 cd task_1_vla
 # 1. 获取排行榜并创建目录
 python scripts/fetch_leaderboard.py
@@ -29,20 +56,26 @@ bash scripts/process_all_vlas.sh
 
 #### Task 2: Encoder架构追踪
 ```bash
-# 方式1: 使用Claude Code skill
+# 方式1: 使用专用脚本(推荐)
+bash scripts/run_task2.sh
+
+# 方式2: 使用Claude Code skill
 /task-2-encoder-update
 
-# 方式2: 手动执行
+# 方式3: 手动执行
 cd task_2_encoder
 bash scripts/update_encoders.sh
 ```
 
 #### Task 3: 训练流程追踪
 ```bash
-# 方式1: 使用Claude Code skill
+# 方式1: 使用专用脚本(推荐)
+bash scripts/run_task3.sh
+
+# 方式2: 使用Claude Code skill
 /task-3-train-update
 
-# 方式2: 手动执行
+# 方式3: 手动执行
 cd task_3_train_process
 bash scripts/update_training.sh
 ```
