@@ -34,16 +34,16 @@
 
 ## 快速开始
 
-**最简单的方式 - 在 Claude Code 中直接说：**
+**推荐方式 - 使用 Skills（斜杠命令）：**
 ```
-"run task1"        # VLA模型追踪
-"run task2"        # Encoder架构追踪
-"run task3"        # 训练流程追踪
-"run all"          # 运行所有任务
-"check status"     # 查看状态
+/task1          # VLA模型追踪
+/task2          # Encoder架构追踪
+/task3          # 训练流程追踪
+/run-all        # 运行所有任务
+/check-status   # 查看状态
 ```
 
-**使用命令行：**
+**备用方式 - 命令行执行：**
 ```bash
 cd /Users/mut/Documents/drl_sh/work_with_paper
 
@@ -70,7 +70,13 @@ cd /Users/mut/Documents/drl_sh/work_with_paper
 work_with_paper/
 ├── .claude/
 │   ├── CLAUDE.md              # 项目总体指导文档
-│   └── settings.local.json    # 权限配置
+│   ├── settings.local.json    # 权限配置
+│   └── skills/                # 自定义斜杠命令
+│       ├── task1/             # /task1 命令
+│       ├── task2/             # /task2 命令
+│       ├── task3/             # /task3 命令
+│       ├── run-all/           # /run-all 命令
+│       └── check-status/      # /check-status 命令
 ├── docs/
 │   ├── changelog.md           # 变更日志
 │   ├── references.yaml        # 参考资源
