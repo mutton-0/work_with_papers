@@ -4,6 +4,69 @@
 
 本项目是一个自动化追踪和管理VLA (Vision-Language-Action)、Encoder架构及相关训练流程的前沿文献知识库。项目通过模块化的任务系统，实现论文的自动收集、下载、分析和可视化。
 
+## ⚡ 快速命令执行（重要）
+
+### Claude识别规则
+当用户使用以下任何表达方式时，Claude应该**立即执行**相应的命令，无需询问确认：
+
+**Task 1 执行触发词：**
+- "run task1"、"run task 1"、"执行task1"
+- "run vla"、"update vla"、"vla追踪"
+- "task1"、"t1"
+- **执行命令：** `bash run.sh task1`
+
+**Task 2 执行触发词：**
+- "run task2"、"run task 2"、"执行task2"
+- "run encoder"、"update encoder"、"encoder追踪"
+- "task2"、"t2"
+- **执行命令：** `bash run.sh task2`
+
+**Task 3 执行触发词：**
+- "run task3"、"run task 3"、"执行task3"
+- "run train"、"update train"、"训练追踪"
+- "task3"、"t3"
+- **执行命令：** `bash run.sh task3`
+
+**全部任务执行触发词：**
+- "run all"、"run all tasks"、"执行所有任务"
+- "update all"、"全部更新"
+- **执行命令：** `bash run.sh all`
+
+**状态查询触发词：**
+- "check status"、"status"、"查看状态"
+- "show progress"、"显示进度"
+- **执行命令：** `bash run.sh status`
+
+**交互式选择触发词：**
+- "interactive"、"choose task"、"选择任务"
+- **执行命令：** `bash run.sh interactive`
+
+### 执行原则
+1. **无需确认**：识别到触发词后直接执行，不询问用户
+2. **显示输出**：执行后向用户展示完整的命令输出
+3. **报告结果**：执行完成后简要总结执行结果
+4. **错误处理**：如果执行失败，向用户说明失败原因
+
+### 示例对话
+```
+用户: "run task1"
+Claude: 正在执行 Task 1: VLA模型追踪...
+[执行 bash run.sh task1]
+[显示输出]
+Claude: Task 1 执行完成！已更新 VLA 追踪信息。
+
+用户: "查看状态"
+Claude: 正在查看任务状态...
+[执行 bash run.sh status]
+[显示输出]
+
+用户: "执行所有任务"
+Claude: 正在执行所有任务...
+[执行 bash run.sh all]
+[显示输出]
+Claude: 所有任务执行完成！
+```
+
 ## 核心领域
 
 ### 1. VLA (Vision-Language-Action Models)

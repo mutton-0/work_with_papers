@@ -34,67 +34,78 @@
 
 ## 快速开始
 
-### 执行完整工作流
-```bash
-cd /Users/mut/Documents/drl/work_with_paper
-# 查看主执行入口
-cat run.md
-# 使用自动化脚本
-bash scripts/run_all.sh
+**最简单的方式 - 在 Claude Code 中直接说：**
+```
+"run task1"        # VLA模型追踪
+"run task2"        # Encoder架构追踪
+"run task3"        # 训练流程追踪
+"run all"          # 运行所有任务
+"check status"     # 查看状态
 ```
 
-### 执行单个任务
-
-#### Task 1: VLA模型追踪
+**使用命令行：**
 ```bash
-cd task_1_vla
-# 1. 获取排行榜并创建目录
-python scripts/fetch_leaderboard.py
-# 2. 查看README了解详细流程
-cat README.md
+cd /Users/mut/Documents/drl_sh/work_with_paper
+
+# 执行所有任务
+./run.sh all
+
+# 执行单个任务
+./run.sh task1     # VLA模型追踪
+./run.sh task2     # Encoder架构追踪
+./run.sh task3     # 训练流程追踪
+
+# 查看状态
+./run.sh status
+
+# 查看帮助
+./run.sh help
 ```
 
-#### Task 2: Encoder架构追踪
-```bash
-cd task_2_encoder
-# 查看README了解执行流程
-cat README.md
-```
-
-#### Task 3: 训练流程追踪
-```bash
-cd task_3_train_process
-# 查看README了解执行流程
-cat README.md
-```
+**更多使用方式：**
+- 快速参考: [QUICKRUN.md](QUICKRUN.md) - 1分钟上手
+- 详细说明: [run.md](run.md) - 完整执行指南
 
 ## 项目结构
 
 ```
 work_with_paper/
 ├── .claude/
-│   └── CLAUDE.md              # 项目总体指导文档
+│   ├── CLAUDE.md              # 项目总体指导文档
+│   └── settings.local.json    # 权限配置
 ├── docs/
-│   └── instructor.md          # 需求文档
+│   ├── changelog.md           # 变更日志
+│   ├── references.yaml        # 参考资源
+│   └── references_guide.md    # 资源维护指南
+├── scripts/                   # 执行脚本
+│   ├── run_all.sh            # 运行所有任务
+│   ├── run_task1.sh          # 运行 Task 1
+│   ├── run_task2.sh          # 运行 Task 2
+│   ├── run_task3.sh          # 运行 Task 3
+│   ├── check_status.py       # 状态检查
+│   └── interactive_run.sh    # 交互式选择
 ├── task_1_vla/                # VLA模型追踪
 │   ├── .claude/               # Skills
 │   ├── No1_{VLA_Name}/        # 各VLA分析目录
-│   ├── scripts/               # 自动化脚本
+│   │   ├── download_ref/      # 论文PDF
+│   │   └── analysis/          # 分析结果
+│   ├── scripts/
 │   ├── config.yaml
 │   └── README.md
 ├── task_2_encoder/            # Encoder架构追踪
-│   ├── .claude/
 │   ├── encoders/              # 各encoder分类
-│   ├── encoder_comparison.md
+│   ├── encoder_comparison.md  # 对比表
+│   ├── latest_updates.md      # 最新更新
 │   └── README.md
 ├── task_3_train_process/      # 训练流程追踪
-│   ├── .claude/
-│   ├── papers/
-│   ├── techniques/
-│   ├── best_practices.md
+│   ├── papers/                # 训练论文
+│   ├── best_practices.md      # 最佳实践
 │   └── README.md
-├── run.md                     # 主执行入口文档
-└── README.md                  # 本文件
+├── README.md                  # 本文件
+├── QUICKRUN.md                # 快速参考
+├── run.md                     # 详细执行说明
+├── run.sh                     # 统一执行脚本
+└── requirements.txt           # Python依赖
 ```
 
 ## 核心功能
@@ -305,11 +316,11 @@ python scripts/verify_sources.py --all --report docs/verification_report.md
 
 ## 文档
 
-- [主执行入口](run.md) - 如何运行工作流
-- [项目指导](/.claude/CLAUDE.md) - 总体设计和规范
+- [快速参考](QUICKRUN.md) - 1分钟上手指南
+- [主执行入口](run.md) - 完整运行指南
+- [项目指导](.claude/CLAUDE.md) - 总体设计和规范
 - [参考资源管理](docs/references_guide.md) - 资源维护指南
 - [变更日志](docs/changelog.md) - 项目更新记录
-- [对话记录](docs/conversation_history.md) - 开发过程记录
 
 ## 联系方式
 

@@ -2,51 +2,87 @@
 
 本文档是整个工作流的主入口，通过执行下方的任务指令即可自动化追踪和更新前沿进展。
 
+## ⚡ 最简单的使用方式（推荐）
+
+**在 Claude Code 中，直接向 Claude 说话即可：**
+
+```
+"run task1"        → 执行 VLA 模型追踪
+"run task2"        → 执行 Encoder 架构追踪
+"run task3"        → 执行训练流程追踪
+"run all"          → 执行所有任务
+"check status"     → 查看任务状态
+```
+
+就这么简单！Claude 会自动识别你的意图并执行相应任务。
+
+---
+
 ## 快速开始
 
 ### 执行模式选择
 
-**选择1: 执行所有任务**
+**方式 1: 使用统一脚本（推荐）**
 ```bash
 cd /Users/mut/Documents/drl_sh/work_with_paper
+
+# 执行单个任务
+./run.sh task1         # VLA模型追踪
+./run.sh task2         # Encoder架构追踪
+./run.sh task3         # 训练流程追踪
+
+# 执行所有任务
+./run.sh all
+
+# 查看状态
+./run.sh status
+
+# 交互式选择
+./run.sh interactive
+```
+
+**方式 2: 使用原始脚本**
+```bash
+cd /Users/mut/Documents/drl_sh/work_with_paper
+
+# 执行单个任务
+bash scripts/run_task1.sh    # Task 1
+bash scripts/run_task2.sh    # Task 2
+bash scripts/run_task3.sh    # Task 3
+
+# 执行所有任务
 bash scripts/run_all.sh
-```
 
-**选择2: 仅执行 Task 1 (VLA模型追踪)**
-```bash
-cd /Users/mut/Documents/drl_sh/work_with_paper
-bash scripts/run_task1.sh
-```
-
-**选择3: 仅执行 Task 2 (Encoder架构追踪)**
-```bash
-cd /Users/mut/Documents/drl_sh/work_with_paper
-bash scripts/run_task2.sh
-```
-
-**选择4: 仅执行 Task 3 (训练流程追踪)**
-```bash
-cd /Users/mut/Documents/drl_sh/work_with_paper
-bash scripts/run_task3.sh
-```
-
-**选择5: 交互式选择任务**
-```bash
-cd /Users/mut/Documents/drl_sh/work_with_paper
+# 交互式选择
 bash scripts/interactive_run.sh
+```
+
+**方式 3: 在 Claude Code 中使用（最简单）**
+```
+"run task1"        # 执行 Task 1
+"run task2"        # 执行 Task 2
+"run task3"        # 执行 Task 3
+"run all"          # 执行所有任务
+"check status"     # 查看状态
 ```
 
 ### 执行单个任务的详细方式
 
 #### Task 1: VLA模型追踪
 ```bash
-# 方式1: 使用专用脚本(推荐)
+# 方式1: 使用统一脚本(最推荐)
+./run.sh task1
+# 或简写
+./run.sh t1
+./run.sh vla
+
+# 方式2: 在 Claude Code 中
+"run task1" 或 "run vla"
+
+# 方式3: 使用专用脚本
 bash scripts/run_task1.sh
 
-# 方式2: 使用Claude Code skill
-/task-1-vla-update
-
-# 方式3: 手动执行
+# 方式4: 手动执行
 cd task_1_vla
 # 1. 获取排行榜并创建目录
 python scripts/fetch_leaderboard.py
@@ -56,26 +92,38 @@ bash scripts/process_all_vlas.sh
 
 #### Task 2: Encoder架构追踪
 ```bash
-# 方式1: 使用专用脚本(推荐)
+# 方式1: 使用统一脚本(最推荐)
+./run.sh task2
+# 或简写
+./run.sh t2
+./run.sh encoder
+
+# 方式2: 在 Claude Code 中
+"run task2" 或 "run encoder"
+
+# 方式3: 使用专用脚本
 bash scripts/run_task2.sh
 
-# 方式2: 使用Claude Code skill
-/task-2-encoder-update
-
-# 方式3: 手动执行
+# 方式4: 手动执行
 cd task_2_encoder
 bash scripts/update_encoders.sh
 ```
 
 #### Task 3: 训练流程追踪
 ```bash
-# 方式1: 使用专用脚本(推荐)
+# 方式1: 使用统一脚本(最推荐)
+./run.sh task3
+# 或简写
+./run.sh t3
+./run.sh train
+
+# 方式2: 在 Claude Code 中
+"run task3" 或 "run train"
+
+# 方式3: 使用专用脚本
 bash scripts/run_task3.sh
 
-# 方式2: 使用Claude Code skill
-/task-3-train-update
-
-# 方式3: 手动执行
+# 方式4: 手动执行
 cd task_3_train_process
 bash scripts/update_training.sh
 ```
