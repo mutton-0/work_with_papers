@@ -416,4 +416,135 @@
 
 ---
 
+## 2026-02-25 (下午) - 添加Subagents使用策略
+
+### 新增
+
+#### Subagents架构设计
+在 `.claude/CLAUDE.md` 中添加完整的Subagents使用策略章节：
+
+1. **Subagent分工体系**
+   - Task执行型Subagents: 执行完整的Task 1/2/3
+   - 下载型Subagents: 专门负责文献搜索和下载
+   - 分析型Subagents: 专门负责论文阅读和分析
+   - 对比型Subagents: 专门负责Encoder对比分析
+   - 搜索探索型Subagents: 搜索最新进展和代码仓库
+
+2. **详细使用示例**
+   - 示例1: 并行处理Top 5 VLA（5个下载subagents + 5个分析subagents）
+   - 示例2: Task 1完整流程（层级化subagent调用）
+   - 示例3: 深度研究单个VLA（单一subagent聚焦分析）
+
+3. **Subagent使用原则**
+   - 独立任务使用subagents
+   - 主Agent职责定义
+   - 上下文管理策略
+   - 并行优化原则
+   - 错误处理机制
+
+### 改进
+
+#### Skills使用说明
+为每个skill添加subagent使用建议：
+- download skill: 建议使用paper-downloader subagent
+- read skill: 建议使用paper-analyzer subagent
+- draw skill: 建议由paper-analyzer subagent一并完成
+
+#### 工作流程优化
+更新所有工作流程说明，融入subagent架构：
+
+1. **主执行入口**: 添加subagent工作流程图
+   ```
+   主Agent → Task Subagents → 专项Subagents
+   ```
+
+2. **Task 1执行流程**: 在各步骤中标注推荐的subagent类型
+   - 步骤4: 使用Explore + Paper-Downloader subagents
+   - 步骤5: 使用Paper-Analyzer subagent
+   - 步骤6: 由Paper-Analyzer一并完成
+
+3. **手动执行**: 提供两种选项
+   - 选项A: 使用Task Subagent（推荐）
+   - 选项B: 手动协调多个专项subagents
+
+4. **典型使用场景**: 扩展为5个详细场景
+   - 场景1: 首次使用（完整的subagent层级调用）
+   - 场景2: 定期更新
+   - 场景3: 深入研究某个VLA
+   - 场景4: 下载特定论文（演示上下文释放）
+   - 场景5: 对比多个Encoder（演示临时任务处理）
+
+#### 任务执行原则
+添加"Subagent使用原则"小节：
+- 独立任务必用subagents
+- 上下文隔离策略
+- 并行优先原则
+- 职责单一要求
+- 结果导向设计
+- 错误独立处理
+
+#### 注意事项扩展
+新增"Subagent使用注意事项"（第14-17条）：
+- 适用场景清单（什么时候用/不用subagent）
+- 上下文管理策略（节省80%+ token）
+- 并行策略指南
+- Subagent调试方法
+
+### 特性
+
+1. **上下文管理优化**
+   - 临时信息（搜索、下载、分析过程）不占用主上下文
+   - 主Agent只保留最终结果和状态
+   - 预计节省80%以上的上下文token
+
+2. **并行处理能力**
+   - Task 1/2/3可完全并行
+   - 同一Task内可并行处理多个对象
+   - 下载和分析可分批并行
+
+3. **职责清晰分离**
+   - 主Agent: 理解意图、协调执行、展示结果
+   - Task Subagents: 执行完整任务流程
+   - 专项Subagents: 处理特定操作
+
+4. **错误隔离机制**
+   - 单个subagent失败不影响其他任务
+   - 便于定位和调试问题
+   - 支持失败任务的独立重试
+
+### 架构优势
+
+**改进前:**
+- 所有操作在主上下文中执行
+- 论文内容、搜索过程占用大量token
+- 难以并行处理多个任务
+- 错误会影响整体流程
+
+**改进后:**
+- 独立任务使用专门subagents
+- 临时信息不返回主上下文
+- 支持大规模并行处理
+- 错误隔离，容错性强
+
+### 实施建议
+
+**立即执行:**
+- 在run.md中使用Task Subagents执行各任务
+- 下载和分析操作强制使用subagents
+- 并行处理Top 5 VLA
+
+**后续优化:**
+- 监控subagent性能和token使用
+- 优化并行度配置
+- 完善错误处理和重试机制
+
+### 技术亮点
+
+- 层级化subagent架构（主Agent → Task → 专项）
+- 上下文智能管理（临时信息隔离）
+- 大规模并行能力（10+ subagents同时工作）
+- 灵活的调用方式（自动/手动两种模式）
+
+---
+
 最后更新: 2026-02-25

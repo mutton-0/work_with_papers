@@ -172,12 +172,17 @@ task_1_vla/
 - 配置分析维度和关注重点
 
 **步骤4: 搜索和下载论文**
+> **推荐**: 使用Explore subagent搜索 + paper-downloader subagent下载
+
 - 联网搜索VLA的官方论文（优先arXiv）
 - 搜索最新的技术报告和改进版本
 - 自动下载PDF到 `download_ref/` 目录
 - 按论文发布时间和版本号命名
+- 并行处理5个VLA的下载任务
 
 **步骤5: 深度分析论文**
+> **推荐**: 使用paper-analyzer subagent执行，可并行分析多篇论文
+
 使用 `task_1_vla/.claude/read/SKILL.md`:
 - 提取模型架构（encoder类型、层数、维度）
 - 分析多模态融合机制
@@ -186,6 +191,8 @@ task_1_vla/
 - 生成 `analysis/after_read_paper.md`
 
 **步骤6: 绘制架构图**
+> **推荐**: 由paper-analyzer subagent在步骤5中一并完成
+
 使用 `task_1_vla/.claude/draw/SKILL.md`:
 - 绘制完整的模型架构流程图
 - 标注各模块的输入输出维度
@@ -257,9 +264,181 @@ task_1_vla/
 - 维护训练技巧知识库
 - 创建常见问题解答文档
 
+## Subagents使用策略
+
+### 为什么使用Subagents
+
+使用专门的subagents处理独立任务可以：
+- **上下文隔离**: 下载、分析等操作不污染主上下文
+- **资源释放**: 完成任务后自动释放上下文，节省token
+- **并行执行**: 多个subagents可以并行处理不同任务
+- **职责清晰**: 每个agent专注于特定领域
+- **错误隔离**: 单个agent失败不影响其他任务
+
+### Subagent分工
+
+#### 1. Task执行型Subagents
+**用途**: 执行完整的Task 1/2/3
+```
+示例: 使用task-vla-tracker subagent执行整个Task 1工作流
+- 获取排行榜
+- 创建目录
+- 下载论文
+- 生成分析
+- 更新状态
+```
+
+**调用时机**:
+- 运行run.md时，为每个Task启动独立的subagent
+- 需要并行执行多个任务时
+
+**优势**:
+- Task之间完全隔离
+- 可以并行处理Task 1/2/3
+- 单个Task失败不影响其他Task
+
+#### 2. 下载型Subagents
+**用途**: 专门负责文献搜索和下载
+```
+示例: 使用paper-downloader subagent
+- 搜索VLA相关论文
+- 下载PDF文件
+- 重命名和组织文件
+- 不需要保存搜索过程的上下文
+```
+
+**调用时机**:
+- 需要下载单篇或多篇论文时
+- 批量下载Top 5 VLA的论文时
+
+**优势**:
+- 搜索和下载过程的临时信息不占用主上下文
+- 完成后立即释放资源
+- 可以并行下载多篇论文
+
+#### 3. 分析型Subagents
+**用途**: 专门负责论文阅读和分析
+```
+示例: 使用paper-analyzer subagent
+- 读取PDF内容
+- 提取技术细节
+- 生成结构化笔记
+- 绘制架构图
+```
+
+**调用时机**:
+- 需要深度分析论文时
+- 需要生成after_read_paper.md和analyse.html时
+
+**优势**:
+- 论文内容的临时分析信息不占用主上下文
+- 只保留最终的分析结果
+- 可以并行分析多篇论文
+
+#### 4. 对比型Subagents
+**用途**: 专门负责Encoder对比分析
+```
+示例: 使用encoder-comparator subagent
+- 收集多个encoder的信息
+- 生成对比表格
+- 分析优缺点
+```
+
+**调用时机**:
+- Task 2需要生成encoder对比时
+- 评估不同encoder的适用性时
+
+#### 5. 搜索探索型Subagents
+**用途**: 搜索最新进展和代码仓库
+```
+示例: 使用Explore subagent
+- 搜索VLA的官方文档
+- 探索GitHub仓库
+- 查找最新论文
+```
+
+**调用时机**:
+- 需要联网搜索最新信息时
+- 探索代码库结构时
+- 不确定具体位置需要广泛搜索时
+
+### 使用示例
+
+#### 示例1: 并行处理Top 5 VLA
+```markdown
+主Agent: 启动5个paper-downloader subagents并行下载
+- Subagent 1: 下载InternVL3-78B论文
+- Subagent 2: 下载Qwen2-VL-72B论文
+- Subagent 3: 下载第3名VLA论文
+- Subagent 4: 下载第4名VLA论文
+- Subagent 5: 下载第5名VLA论文
+
+主Agent: 等待所有下载完成后，启动5个paper-analyzer subagents并行分析
+- Subagent 1: 分析InternVL3-78B
+- Subagent 2: 分析Qwen2-VL-72B
+- ...
+```
+
+#### 示例2: Task 1完整流程
+```markdown
+主Agent: 启动task-vla-tracker subagent
+
+task-vla-tracker subagent:
+  1. 使用Explore subagent搜索排行榜
+  2. 创建目录结构
+  3. 启动5个paper-downloader subagents并行下载
+  4. 启动5个paper-analyzer subagents并行分析
+  5. 汇总结果并更新README
+  6. 返回执行报告给主Agent
+
+主Agent: 记录Task 1完成状态，继续其他任务
+```
+
+#### 示例3: 深度研究单个VLA
+```markdown
+用户: 深入研究InternVL3-78B的训练流程
+
+主Agent: 启动paper-analyzer subagent分析InternVL3-78B论文
+  - Subagent读取PDF
+  - 提取训练相关章节
+  - 分析数据集、优化器、学习率调度
+  - 生成详细的训练流程笔记
+  - 返回分析结果
+
+主Agent: 根据分析结果回答用户问题
+```
+
+### 使用原则
+
+1. **独立任务使用Subagents**
+   - 下载、分析、搜索等操作都应该用subagents
+   - 不需要保存中间过程时，必须使用subagents
+
+2. **主Agent职责**
+   - 理解用户意图
+   - 协调subagents执行
+   - 汇总和展示结果
+   - 与用户交互
+
+3. **上下文管理**
+   - Subagents只返回必要的结果
+   - 临时信息（搜索过程、中间文件等）不返回主上下文
+   - 主Agent只保留最终结果和状态信息
+
+4. **并行优化**
+   - 独立任务尽可能并行执行
+   - 同类任务（如批量下载）使用多个subagents并行处理
+   - Task 1/2/3可以并行执行
+
+5. **错误处理**
+   - Subagent失败时记录错误但继续其他任务
+   - 关键任务失败时提供降级方案
+   - 主Agent汇总所有错误并报告
+
 ## Skills使用说明
 
 ### 1. download - 下载论文
+> **建议**: 使用paper-downloader subagent执行，避免污染主上下文
 自动下载arXiv或其他来源的论文PDF，并组织到指定目录。
 
 **使用方式:**
@@ -285,6 +464,8 @@ task_1_vla/
 - Task 3: 下载训练方法论文
 
 ### 2. read - 深度阅读和分析论文
+> **建议**: 使用paper-analyzer subagent执行，避免论文内容占用主上下文
+
 分析论文内容，提取核心技术细节和创新点，生成结构化阅读笔记。
 
 **使用方式:**
@@ -332,6 +513,8 @@ task_1_vla/
 ```
 
 ### 3. draw - 绘制架构流程图
+> **建议**: 通常与read skill一起由paper-analyzer subagent执行
+
 根据论文内容绘制详细的模型架构流程图，展示数据流和模块关系。
 
 **使用方式:**
@@ -383,65 +566,151 @@ task_1_vla/
 ## 工作流程建议
 
 ### 快速开始
-1. **执行主流程**: 打开并执行 `run.md`，自动运行所有任务
+1. **执行主流程**: 打开并执行 `run.md`，主Agent将启动多个task subagents并行运行所有任务
 2. **查看进展**: 检查各task目录下的README.md了解完成状态
 3. **深入研究**: 进入具体VLA目录查看分析结果
 4. **迭代更新**: 定期重新执行run.md获取最新进展
 
+**Subagent工作流程**:
+```
+主Agent (run.md)
+├─→ Task 1 Subagent (VLA追踪)
+│   ├─→ Explore Subagent (搜索排行榜)
+│   ├─→ 5个 Paper-Downloader Subagents (并行下载)
+│   └─→ 5个 Paper-Analyzer Subagents (并行分析)
+├─→ Task 2 Subagent (Encoder追踪)
+│   └─→ Encoder-Comparator Subagent
+└─→ Task 3 Subagent (训练流程追踪)
+    └─→ Paper-Downloader Subagents
+```
+
 ### 手动执行单个Task（可选）
 
 **Task 1 - VLA追踪:**
-1. 访问HuggingFace排行榜获取Top 5 VLA
-2. 为每个VLA创建目录结构
-3. 在VLA目录中使用 `/download` 下载论文
-4. 使用 `/read` 生成阅读笔记
-5. 使用 `/draw` 绘制架构图
-6. 更新task_1_vla/README.md记录状态
+```
+选项A: 使用Task Subagent（推荐）
+主Agent: 启动task-vla-tracker subagent
+  └─→ Subagent自动完成所有步骤并返回结果
+
+选项B: 手动执行
+1. 使用Explore subagent访问HuggingFace排行榜获取Top 5 VLA
+2. 主Agent创建目录结构
+3. 启动5个paper-downloader subagents并行下载论文
+4. 启动5个paper-analyzer subagents并行生成阅读笔记和架构图
+5. 主Agent汇总结果并更新task_1_vla/README.md
+```
 
 **Task 2 - Encoder追踪:**
-1. 识别目标encoder架构
-2. 下载相关论文和代码
-3. 进行对比分析
-4. 更新task_2_encoder/README.md
+```
+选项A: 使用Task Subagent（推荐）
+主Agent: 启动task-encoder-tracker subagent
+  └─→ Subagent自动完成所有步骤并返回结果
+
+选项B: 手动执行
+1. 使用Explore subagent识别目标encoder架构
+2. 使用paper-downloader subagent下载相关论文和代码
+3. 使用encoder-comparator subagent进行对比分析
+4. 主Agent更新task_2_encoder/README.md
+```
 
 **Task 3 - 训练流程追踪:**
-1. 收集最新训练技术论文
-2. 整理工程实践案例
-3. 记录工具框架更新
-4. 更新task_3_train_process/README.md
+```
+选项A: 使用Task Subagent（推荐）
+主Agent: 启动task-training-tracker subagent
+  └─→ Subagent自动完成所有步骤并返回结果
+
+选项B: 手动执行
+1. 使用Explore subagent收集最新训练技术论文
+2. 使用paper-downloader subagent批量下载
+3. 使用paper-analyzer subagent整理工程实践案例
+4. 主Agent更新task_3_train_process/README.md
+```
 
 ### 典型使用场景
 
 **场景1: 首次使用**
-```bash
-1. 执行run.md初始化所有任务
-2. 等待自动下载和分析完成
-3. 查看生成的报告和分析结果
+```
+主Agent: 执行run.md初始化所有任务
+  ├─→ 启动Task 1 Subagent
+  │   ├─→ Explore Subagent获取排行榜
+  │   ├─→ 5个Paper-Downloader Subagents并行下载
+  │   └─→ 5个Paper-Analyzer Subagents并行分析
+  ├─→ 启动Task 2 Subagent（与Task 1并行）
+  └─→ 启动Task 3 Subagent（与Task 1/2并行）
+
+主Agent: 等待所有subagents完成，汇总报告
+用户: 查看生成的报告和分析结果
 ```
 
 **场景2: 定期更新（推荐每周一次）**
-```bash
-1. 重新执行run.md
-2. 对比新旧分析结果
-3. 关注排名变化和新模型
-4. 提交git commit记录更新
+```
+主Agent: 重新执行run.md
+  └─→ 各Task Subagents检测变化并更新
+
+主Agent: 对比新旧分析结果
+  - 检测排名变化
+  - 发现新模型
+  - 记录技术进展
+
+主Agent: 提交git commit记录更新
 ```
 
 **场景3: 深入研究某个VLA**
-```bash
-1. 进入No{X}_{VLA_Name}目录
-2. 阅读after_read_paper.md了解核心内容
-3. 在浏览器中打开analyse.html查看架构图
-4. 阅读原始PDF进行深入学习
+```
+用户: "深入研究InternVL3-78B的encoder架构"
+
+主Agent: 启动paper-analyzer subagent
+  └─→ 读取InternVL3-78B论文
+  └─→ 提取encoder相关章节
+  └─→ 分析架构细节
+  └─→ 返回详细分析
+
+主Agent: 基于subagent返回的分析结果回答用户
+  - 展示encoder类型和层数
+  - 说明多模态融合机制
+  - 提供架构图链接
+```
+
+**场景4: 下载特定论文**
+```
+用户: "下载InternVL3的最新论文"
+
+主Agent: 启动paper-downloader subagent
+  └─→ 搜索InternVL3论文
+  └─→ 下载PDF
+  └─→ 返回文件路径
+
+主Agent: 告知用户下载完成，无需保存搜索过程的上下文
+```
+
+**场景5: 对比多个Encoder**
+```
+用户: "对比ViT、CLIP、DINOv2的性能"
+
+主Agent: 启动encoder-comparator subagent
+  └─→ 收集三个encoder的信息
+  └─→ 生成对比表格
+  └─→ 分析优缺点
+  └─→ 返回对比结果
+
+主Agent: 展示对比表格并解释，无需保存中间数据
 ```
 
 ## 任务执行原则
 
 ### 自动化优先
 - **无需询问**: 能自动执行的操作不询问用户（下载、创建目录、重命名等）
-- **批量处理**: 使用并行处理提高效率
+- **批量处理**: 使用并行subagents提高效率
 - **定期更新**: 建议每周执行一次完整更新
 - **状态跟踪**: 自动记录执行状态和进度
+
+### Subagent使用原则
+- **独立任务必用**: 下载、搜索、分析等独立任务必须使用subagents
+- **上下文隔离**: 临时信息（搜索过程、中间文件）不返回主上下文
+- **并行优先**: 多个独立任务使用多个subagents并行处理
+- **职责单一**: 每个subagent专注于单一领域（下载/分析/对比）
+- **结果导向**: Subagents只返回最终结果，不返回执行细节
+- **错误独立**: 单个subagent失败不影响其他subagents
 
 ### 规范化管理
 - **命名统一**: 严格遵循文件和目录命名规范
@@ -562,6 +831,33 @@ task_1_vla/
     - 记录变更到changelog
 
 13. **性能优化**:
-    - 使用并行处理提高效率
+    - 使用并行subagents提高效率
     - 缓存已下载的论文避免重复下载
     - 定期清理临时文件和缓存
+
+### Subagent使用注意事项
+14. **Subagent适用场景**:
+    - ✓ 下载论文（不需要保存搜索上下文）
+    - ✓ 分析论文（不需要保存论文全文）
+    - ✓ 绘制流程图（不需要保存绘制过程）
+    - ✓ 对比分析（不需要保存中间数据）
+    - ✓ 搜索探索（不需要保存搜索过程）
+    - ✗ 与用户持续对话（需要保持上下文）
+    - ✗ 需要多轮交互的决策（需要记忆历史）
+
+15. **上下文管理**:
+    - 主Agent只保留：任务状态、完成进度、最终结果
+    - Subagent处理：论文内容、搜索过程、下载细节、分析中间步骤
+    - 合理使用subagents可节省80%以上的上下文token
+
+16. **并行策略**:
+    - Task 1/2/3可以完全并行执行
+    - 同一Task内的多个VLA/Encoder可以并行处理
+    - 下载和分析可以分批并行（先并行下载，再并行分析）
+    - 注意系统资源限制，避免同时启动过多subagents
+
+17. **Subagent调试**:
+    - Subagent失败时检查返回的错误信息
+    - 必要时手动执行subagent的任务进行调试
+    - 记录失败的subagent类型和任务参数
+    - 在changelog中记录subagent相关的问题和解决方案
