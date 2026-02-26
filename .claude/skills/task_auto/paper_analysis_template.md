@@ -133,7 +133,16 @@
 ## 4. 实验结果
 ...
 
-## 5. 结论与启示
+## 5. 技术洞察
+...
+
+## 6. 实现建议
+...
+
+## 7. 总结与启示
+...
+
+## 8. 延伸分析（基于知识库）
 ...
 ```
 
@@ -251,3 +260,180 @@ with open(result_file, 'r') as f:
 - **双重检查**: Subagent 和主 agent 都要验证标题
 
 通过这些改进措施，可以有效防止未来再次出现分析错误论文的问题。
+
+---
+
+## 第8章：延伸分析（基于知识库）
+
+### 章节目的
+
+基于项目知识库 `docs/references.yaml`，对论文进行深度扩展分析，帮助读者：
+- 理解论文在领域中的位置
+- 找到相关的对比阅读材料
+- 了解方法的优劣势
+- 获得改进和研究方向建议
+
+### 8.1 相关工作对比
+
+**要求**：
+- 从知识库中找出与本文相关的论文/方法
+- 对比本文方法与这些相关工作的异同
+- 说明本文的创新点在哪里
+
+**示例格式**：
+```markdown
+### 8.1 相关工作对比
+
+本文与以下知识库中的方法密切相关：
+
+**8.1.1 与 CLIP 系列的对比**
+- **相同点**：都使用视觉-语言对比学习
+- **不同点**：本文引入了动作维度
+- **参考资源**：`docs/references.yaml` - task_2_encoder.official_repos.CLIP
+
+**8.1.2 与 DINOv2 的对比**
+- **相同点**：都使用自监督学习
+- **不同点**：本文专注于机器人任务
+- **参考资源**：`docs/references.yaml` - task_2_encoder.official_repos.DINOv2
+```
+
+### 8.2 推荐阅读论文
+
+**要求**：
+- 基于知识库推荐3-5篇相关论文
+- 说明推荐理由
+- 提供论文链接（来自 references.yaml）
+
+**示例格式**：
+```markdown
+### 8.2 推荐阅读论文
+
+基于知识库 `docs/references.yaml`，推荐以下论文深入学习：
+
+**8.2.1 Vision Transformer (ViT)** - 必读
+- **链接**：https://arxiv.org/abs/2010.11929
+- **推荐理由**：理解本文视觉编码器的基础架构
+- **来源**：`task_2_encoder.official_repos.ViT`
+
+**8.2.2 VLMEvalKit** - 评测参考
+- **链接**：https://github.com/open-compass/VLMEvalKit
+- **推荐理由**：了解本文使用的评测标准和基准
+- **来源**：`task_1_vla.primary_sources.VLMEvalKit`
+
+**8.2.3 LIBERO Benchmark** - 基准理解
+- **链接**：https://github.com/Lifelong-Robot-Learning/LIBERO
+- **推荐理由**：本文主要在此基准上验证，理解任务设置
+- **来源**：`task_1_vla.primary_sources.LIBERO`
+```
+
+### 8.3 方法优劣势分析
+
+**要求**：
+- 客观分析本文方法的优势
+- 指出可能的局限性
+- 基于知识库中的其他方法进行对比
+
+**示例格式**：
+```markdown
+### 8.3 方法优劣势分析
+
+**8.3.1 优势**
+1. **创新性**：首次将视频预测学习引入 VLA
+2. **性能提升**：在 LIBERO 基准上 +7.4%（相比 baseline）
+3. **即插即用**：无需重新预训练整个 VLA 模型
+
+**8.3.2 局限性**
+1. **计算成本**：V-JEPA 2 编码器增加推理时间
+2. **依赖预训练**：需要高质量的视频预训练数据
+3. **泛化能力**：在非机器人任务上的效果未验证
+
+**8.3.3 与知识库中其他方法的对比**
+- **vs DINOv2**：本文的时序建模更适合机器人任务
+- **vs CLIP**：本文专注动作预测，CLIP 偏向语义理解
+- **vs LoRA**：本文是架构级改进，LoRA 是参数级优化
+```
+
+### 8.4 与知识库资源的关联
+
+**要求**：
+- 列出本文用到的知识库中的资源
+- 跨 task1/2/3 引用
+- 包括数据源、框架、工具等
+
+**示例格式**：
+```markdown
+### 8.4 与知识库资源的关联
+
+本文涉及以下知识库资源：
+
+**8.4.1 VLA 相关（task_1_vla）**
+- 排行榜：HuggingFace Open VLM Leaderboard
+- 评测工具：VLMEvalKit
+- 基准测试：LIBERO、Lerobot
+
+**8.4.2 Encoder 相关（task_2_encoder）**
+- 视觉编码器：ViT、DINOv2
+- 多模态编码器：CLIP、SigLIP
+- 基准测试：ImageNet、VTAB
+
+**8.4.3 训练相关（task_3_train_process）**
+- 分布式训练：PyTorch FSDP
+- 参数高效微调：LoRA、QLoRA
+- 实验管理：Weights & Biases
+
+**8.4.4 通用工具（common_tools）**
+- 实验追踪：Weights & Biases
+- 文献管理：Connected Papers
+```
+
+### 8.5 改进方向建议
+
+**要求**：
+- 基于论文的局限性提出改进方向
+- 参考知识库中的最新技术
+- 提供具体的实现建议
+
+**示例格式**：
+```markdown
+### 8.5 改进方向建议
+
+**8.5.1 短期改进（1-3个月）**
+1. **引入 Flash Attention**
+   - 参考：`task_3_train_process.techniques.efficiency_optimization`
+   - 目的：降低推理时间
+   - 实现：替换标准注意力层
+
+2. **应用 QLoRA 微调**
+   - 参考：`task_3_train_process.official_docs.PEFT`
+   - 目的：减少微调成本
+   - 实现：只训练低秩适配器
+
+**8.5.2 中期改进（3-6个月）**
+1. **集成 DINOv2 特征**
+   - 参考：`task_2_encoder.official_repos.DINOv2`
+   - 目的：增强视觉理解
+   - 实现：多编码器融合
+
+**8.5.3 长期研究方向（6-12个月）**
+1. **端到端训练范式**
+   - 参考：相关训练流程文档
+   - 目的：统一优化目标
+   - 挑战：需要大规模机器人数据
+```
+
+### 知识库使用说明
+
+**跨任务引用**：
+- `task_1_vla`：VLA 模型、排行榜、评测工具、基准测试
+- `task_2_encoder`：视觉编码器、多模态编码器、预训练方法
+- `task_3_train_process`：训练框架、PEFT 方法、优化技术
+- `common_tools`：实验管理、文献管理工具
+
+**引用格式**：
+```markdown
+参考：`docs/references.yaml` - task_X.category.resource_name
+```
+
+### 完整示例
+
+参考已生成的分析案例，查看完整的第8章实现。
