@@ -32,6 +32,9 @@ description: 自动分析论文：输入单个或多个 PDF 链接，自动下�
 执行命令：
 ```bash
 bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir>
+
+# 启用横向比较分析
+bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -comp
 ```
 
 **特点：**
@@ -39,6 +42,7 @@ bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir>
 - 直接从 PDF URL 提取文件名作为文件夹名
 - 支持花括号包裹链接列表
 - 自动截断过长的名称（限制 50 字符）
+- **支持 -comp 参数进行横向比较分析**
 
 ### 方式 2: 交互式输入
 
@@ -255,6 +259,147 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 | 速度 | ⚡ 最快 | 较慢 | 快 |
 | 适用场景 | arXiv 批量下载 | 文献调研 | 精确命名 |
 
+## 横向比较分析（-comp 参数）⭐
+
+### 功能说明
+
+当使用 `-comp` 参数时，task_auto 将在完成所有论文的逐个分析后，自动生成横向比较文档。
+
+### 使用方式
+
+```bash
+/task_auto -link {url1,url2,url3} -dir task_1_vla -comp
+```
+
+### 执行流程
+
+**阶段 1：逐个分析**
+1. 下载所有论文 PDF
+2. 逐个生成每篇论文的深度分析：
+   - `<论文目录>/analysis/after_read_paper.md` (8章完整分析)
+   - `<论文目录>/analysis/analyse.html` (架构流程图)
+
+**阶段 2：横向比较**（需要 Claude 执行）
+1. 读取所有已生成的 `after_read_paper.md`
+2. 提取关键信息进行系统对比
+3. 基于知识库 `docs/references.yaml` 进行深度分析
+4. 生成 `<task_dir>/compare.md`（横向对比文档）
+5. 可选生成 `<task_dir>/compare.html`（对比流程图）
+
+### 输出文件格式
+
+#### compare.md - 横向对比文档
+
+**内容结构**（8个部分）：
+```markdown
+# 论文横向对比分析
+
+## 1. 基本信息对比
+| 论文 | arXiv ID | 发布时间 | 机构 | 主要作者 |
+|------|----------|----------|------|----------|
+
+## 2. 核心贡献对比
+| 论文 | 主要创新点 | 技术突破 | 与前人工作的差异 |
+|------|-----------|---------|-----------------|
+
+## 3. 技术路线对比
+| 论文 | Vision Encoder | Language Model | 融合方式 | 训练策略 |
+|------|---------------|----------------|----------|----------|
+
+## 4. 模型架构对比
+| 论文 | 参数量 | 输入分辨率 | 上下文长度 | 特殊设计 |
+|------|--------|-----------|-----------|----------|
+
+## 5. 性能指标对比
+| 论文 | Benchmark1 | Benchmark2 | Benchmark3 | 平均分 |
+|------|-----------|-----------|-----------|--------|
+
+## 6. 训练资源对比
+| 论文 | GPU数量 | 训练时长 | 数据规模 | 预训练数据来源 |
+|------|---------|----------|----------|--------------|
+
+## 7. 优劣势分析
+### 7.1 各论文的独特优势
+### 7.2 各论文的主要局限
+### 7.3 适用场景对比
+### 7.4 技术演进趋势
+
+## 8. 选型建议与深度对比（基于知识库）
+### 8.1 基于 task_1_vla 的分析
+### 8.2 基于 task_2_encoder 的分析
+### 8.3 基于 task_3_train_process 的分析
+### 8.4 综合选型建议
+```
+
+#### compare.html - 对比流程图（可选）
+
+**内容**：
+- 多个模型架构的并排对比图（Mermaid）
+- 技术路线演进图
+- 性能雷达对比图
+- 交互式对比表格
+- 全部中文化
+
+### 比较分析要求
+
+**数据来源**：
+- 从各论文的 `after_read_paper.md` 提取信息
+- 确保对比维度一致
+- 所有数据必须来自实际论文
+
+**对比原则**：
+- 客观公正，不偏袒任何论文
+- 指出各自的优势和局限
+- 基于实际性能数据对比
+- 考虑不同应用场景
+
+**知识库引用**：
+- 跨 task1/2/3 使用相关资源
+- 引用格式：`docs/references.yaml - task_X.category.resource`
+- 推荐相关论文和工具
+
+### 适用场景
+
+**推荐使用 -comp**：
+- ✅ 对比 Top 5 VLA 模型
+- ✅ 对比多种 Vision Encoder（ViT vs CLIP vs DINOv2）
+- ✅ 对比不同训练方法（LoRA vs Adapter vs Full Fine-tuning）
+- ✅ 技术选型决策
+- ✅ 文献综述写作
+
+**不推荐使用**：
+- ❌ 只有 1 篇论文（无法对比）
+- ❌ 论文主题差异太大（对比意义不大）
+
+### 使用示例
+
+```bash
+# 示例 1: 对比 Top 3 VLA
+/task_auto -link {
+  https://arxiv.org/abs/2312.14238,
+  https://arxiv.org/abs/2508.02324,
+  https://arxiv.org/abs/2601.02456
+} -dir task_1_vla -comp
+
+# 输出：
+# - task_1_vla/arxiv-2312.14238/analysis/after_read_paper.md
+# - task_1_vla/arxiv-2508.02324/analysis/after_read_paper.md
+# - task_1_vla/arxiv-2601.02456/analysis/after_read_paper.md
+# - task_1_vla/compare.md ⭐
+# - task_1_vla/compare.html ⭐
+
+# 示例 2: 对比多种 Vision Encoder
+/task_auto -link {
+  https://arxiv.org/abs/2010.11929,  # ViT
+  https://arxiv.org/abs/2103.00020,  # CLIP
+  https://arxiv.org/abs/2304.07193   # DINOv2
+} -dir task_2_encoder -comp
+
+# 输出：
+# - task_2_encoder/arxiv-*/analysis/ (各自分析)
+# - task_2_encoder/compare.md (横向对比)
+```
+
 ## 论文分析质量保证
 
 ### ⚠️ 重要：防止分析错误
@@ -346,6 +491,113 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 - 单个论文脚本: scripts/run_task_auto.sh
 - 分析模板文档: paper_analysis_template.md
 - 输出目录: <task_dir>/<folder_name>/analysis/
+
+## 横向比较分析（-comp 参数）⭐
+
+### 功能说明
+
+当使用 `-comp` 参数时，task_auto 将在完成所有论文的逐个分析后，生成横向比较文档。
+
+### 使用方式
+
+```bash
+/task_auto -link {url1,url2,url3} -dir task_1_vla -comp
+```
+
+### 执行流程
+
+1. **阶段 1：逐个分析**
+   - 下载所有论文 PDF
+   - 生成每篇论文的 `analysis/after_read_paper.md`
+   - 生成每篇论文的 `analysis/analyse.html`
+
+2. **阶段 2：横向比较**
+   - 读取所有已生成的分析文档
+   - 提取关键信息进行对比
+   - 生成 `<task_dir>/compare.md`
+   - 可选生成 `<task_dir>/compare.html`
+
+### 输出文件
+
+#### compare.md - 横向对比文档
+
+**内容结构**：
+```markdown
+# 论文横向对比分析
+
+## 1. 基本信息对比
+| 论文 | arXiv ID | 发布时间 | 机构 |
+|------|----------|----------|------|
+| ... | ... | ... | ... |
+
+## 2. 技术路线对比
+| 论文 | Vision Encoder | Language Model | 融合方式 | 创新点 |
+|------|---------------|----------------|----------|--------|
+| ... | ... | ... | ... | ... |
+
+## 3. 性能对比
+| 论文 | MMMU | DocVQA | MathVista | 平均分 |
+|------|------|--------|-----------|--------|
+| ... | ... | ... | ... | ... |
+
+## 4. 训练资源对比
+| 论文 | GPU数量 | 训练时长 | 数据规模 | 预训练数据 |
+|------|---------|----------|----------|------------|
+| ... | ... | ... | ... | ... |
+
+## 5. 优劣势分析
+### 5.1 各论文优势
+### 5.2 各论文局限性
+### 5.3 适用场景对比
+
+## 6. 技术演进趋势
+分析这些论文反映的技术发展趋势
+
+## 7. 选型建议
+基于对比结果，为不同场景推荐最合适的方案
+
+## 8. 基于知识库的深度对比
+跨 task1/2/3 引用相关资源进行深度分析
+```
+
+#### compare.html - 对比流程图（可选）
+
+**内容**：
+- 多个模型架构的并排对比图
+- 技术路线演进图
+- 性能雷达图
+- 交互式对比表格
+
+### 适用场景
+
+**推荐使用 -comp 的情况**：
+- 对比 Top 5 VLA 模型（task1）
+- 对比多种 Vision Encoder（task2）
+- 对比不同训练方法（task3）
+- 技术选型决策
+- 文献综述
+
+**不推荐使用的情况**：
+- 只有 1 篇论文（无法对比）
+- 论文主题差异太大（对比意义不大）
+
+### 示例
+
+```bash
+# 对比 Top 3 VLA
+/task_auto -link {
+  https://arxiv.org/abs/2312.14238,
+  https://arxiv.org/abs/2508.02324,
+  https://arxiv.org/abs/2601.02456
+} -dir task_1_vla -comp
+
+# 输出：
+# - task_1_vla/arxiv-2312.14238/analysis/ (论文1分析)
+# - task_1_vla/arxiv-2508.02324/analysis/ (论文2分析)
+# - task_1_vla/arxiv-2601.02456/analysis/ (论文3分析)
+# - task_1_vla/compare.md (横向对比)
+# - task_1_vla/compare.html (对比流程图)
+```
 
 ## 参考知识库
 

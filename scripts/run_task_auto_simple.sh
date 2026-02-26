@@ -194,11 +194,12 @@ show_help() {
     cat << EOF
 简化参数格式的论文批量处理
 
-用法: bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir>
+用法: bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> [-comp]
 
 参数:
   -link    PDF 链接列表，用逗号分隔，可以用花括号括起来
   -dir     目标任务目录（task_1_vla/task_2_encoder/task_3_train_process）
+  -comp    可选。启用横向比较分析，生成 compare.md 和 compare.html
 
 示例:
   bash scripts/run_task_auto_simple.sh \\
@@ -208,6 +209,12 @@ show_help() {
   bash scripts/run_task_auto_simple.sh \\
     -link {https://arxiv.org/abs/2312.14238,https://arxiv.org/abs/2508.02324} \\
     -dir task_1_vla
+
+  # 带比较分析
+  bash scripts/run_task_auto_simple.sh \\
+    -link {https://arxiv.org/abs/2312.14238,https://arxiv.org/abs/2508.02324} \\
+    -dir task_1_vla \\
+    -comp
 
 文件夹命名规则:
   - arXiv 链接 → arxiv-<arxiv-id>
@@ -222,6 +229,7 @@ EOF
 parse_args() {
     TASK_DIR=""
     PDF_URLS=()
+    ENABLE_COMPARE=false
 
     while [[ $# -gt 0 ]]; do
         case $1 in
@@ -245,6 +253,10 @@ parse_args() {
             -dir)
                 TASK_DIR="$2"
                 shift 2
+                ;;
+            -comp)
+                ENABLE_COMPARE=true
+                shift
                 ;;
             -h|--help)
                 show_help
@@ -347,6 +359,34 @@ main() {
     echo "  1. 查看下载的 PDF"
     echo "  2. 让 Claude 批量分析所有论文"
     echo "  3. 生成阅读笔记和架构图"
+
+    # 如果启用比较分析
+    if [ "$ENABLE_COMPARE" = true ] && [ $success_count -gt 1 ]; then
+        echo ""
+        print_header "=========================================="
+        print_header "  横向比较分析模式"
+        print_header "=========================================="
+        echo ""
+        print_info "已启用 -comp 参数，需要生成横向比较分析"
+        print_info "成功分析的论文目录："
+        for dir in "${success_dirs[@]}"; do
+            echo "  - $dir"
+        done
+        echo ""
+        print_info "输出文件："
+        echo "  - $TASK_DIR/compare.md (横向对比文档)"
+        echo "  - $TASK_DIR/compare.html (对比流程图，可选)"
+        echo ""
+        print_info "提示：让 Claude 读取以上目录中的 after_read_paper.md 并生成比较分析"
+
+        # 输出标记，方便 Claude 识别
+        echo ""
+        echo "COMPARE_MODE=true"
+        echo "COMPARE_DIRS=${success_dirs[*]}"
+        echo "COMPARE_OUTPUT_DIR=$TASK_DIR"
+    elif [ "$ENABLE_COMPARE" = true ]; then
+        print_warning "比较分析需要至少 2 篇论文，当前仅有 $success_count 篇"
+    fi
 }
 
 main "$@"
