@@ -4,7 +4,7 @@
 
 meta:
   version: "1.0"
-  last_update: "2026-02-24"
+  last_update: "2026-02-26"
   description: "VLA/Encoder/训练流程追踪的参考资源"
 
 # ============================================================
@@ -32,13 +32,21 @@ task_1_vla:
       status: "active"
       added: "2026-02-24"
     
-    - name: Lerobot
-      url: https://huggingface.co/docs/lerobot/en/index
-      description: State-of-the-art machine learning for real-world robotics
+    - name: "Lerobot"
+      url: "https://huggingface.co/docs/lerobot/en/index"
+      type: "robotics_framework"
+      description: "State-of-the-art machine learning for real-world robotics"
+      has_api: true
+      status: "active"
+      added: "2026-02-26"
 
-    - name: LIBERO
-      url: https://github.com/Lifelong-Robot-Learning/LIBERO
-      description: 机器人agent评价指标库
+    - name: "LIBERO"
+      url: "https://github.com/Lifelong-Robot-Learning/LIBERO"
+      type: "benchmark"
+      description: "机器人agent评价指标库，长时序任务基准"
+      has_api: false
+      status: "active"
+      added: "2026-02-26"
 
   # 论文搜索源
   paper_sources:

@@ -42,6 +42,10 @@
 - **性能分析**: Profiling, 瓶颈识别
 - **实验管理**: Weights & Biases, MLflow
 
+## 数据源
+
+**参考知识库**: 训练流程相关资源（官方文档、训练框架、技术博客、顶会论文等）详见 `docs/references.yaml` 中的 `task_3_train_process` 部分。知识库包含 PyTorch Distributed、FSDP、DeepSpeed、HuggingFace PEFT、Megatron-LM 等框架的官方文档和 GitHub 链接，以及 OpenAI、Meta AI、Google AI 等技术博客，所有资源默认为 active 状态。
+
 ## 目录结构
 
 ```

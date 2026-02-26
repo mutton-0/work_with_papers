@@ -21,6 +21,10 @@
 - **Masked Modeling**: MAE、SimMIM等
 - **Self-Supervised**: DINO、DINOv2、iBOT
 
+## 数据源
+
+**参考知识库**: Encoder 相关资源（官方仓库、基准测试、会议论文等）详见 `docs/references.yaml` 中的 `task_2_encoder` 部分。知识库包含 ViT、CLIP、DINOv2、EVA、MAE 等核心 Encoder 的官方链接和论文地址，所有资源默认为 active 状态。
+
 ## 目录结构
 
 ```

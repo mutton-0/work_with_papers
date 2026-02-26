@@ -346,3 +346,20 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 - 单个论文脚本: scripts/run_task_auto.sh
 - 分析模板文档: paper_analysis_template.md
 - 输出目录: <task_dir>/<folder_name>/analysis/
+
+## 参考知识库
+
+本项目维护了一个统一的参考资源知识库：`docs/references.yaml`
+
+**知识库内容**：
+- Task 1 VLA 数据源（排行榜、评测工具、基准测试）
+- Task 2 Encoder 官方仓库和基准测试
+- Task 3 训练流程官方文档和框架
+- 通用工具（实验管理、文献管理）
+
+**使用方式**：
+- 所有资源默认 `status: "active"`，可用于论文搜索和参考
+- 不需要的资源可注释掉或设置 `status: "inactive"`
+- 支持精简的增删，保持知识库更新
+
+**查看知识库**：参见 `docs/references.yaml`
