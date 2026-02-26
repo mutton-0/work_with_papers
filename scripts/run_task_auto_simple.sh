@@ -194,13 +194,14 @@ show_help() {
     cat << EOF
 简化参数格式的论文批量处理
 
-用法: bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> [-comp|-only-comp]
+用法: bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> [-comp|-only-comp|-comp-deep-only]
 
 参数:
-  -link        PDF 链接列表，用逗号分隔，可以用花括号括起来
-  -dir         目标任务目录（task_1_vla/task_2_encoder/task_3_train_process）
-  -comp        可选。先逐个深度分析，再生成横向对比（compare.md + compare.html）
-  -only-comp   可选。只下载文献，直接生成横向对比，不逐个分析
+  -link            PDF 链接列表，用逗号分隔，可以用花括号括起来
+  -dir             目标任务目录（task_1_vla/task_2_encoder/task_3_train_process）
+  -comp            可选。先逐个深度分析，再生成横向对比（compare.md + compare.html）
+  -only-comp       可选。只下载文献，快速对比，不逐个分析（compare.md + compare.html）
+  -comp-deep-only  可选。只下载文献，深度对比，不逐个分析（deep_comp.md + deep_comp.html）⭐
 
 示例:
   bash scripts/run_task_auto_simple.sh \\
@@ -232,6 +233,7 @@ parse_args() {
     PDF_URLS=()
     ENABLE_COMPARE=false
     ONLY_COMPARE=false
+    COMP_DEEP_ONLY=false
 
     while [[ $# -gt 0 ]]; do
         case $1 in
@@ -262,6 +264,10 @@ parse_args() {
                 ;;
             -only-comp)
                 ONLY_COMPARE=true
+                shift
+                ;;
+            -comp-deep-only)
+                COMP_DEEP_ONLY=true
                 shift
                 ;;
             -h|--help)
@@ -366,24 +372,49 @@ main() {
     echo "  2. 让 Claude 批量分析所有论文"
     echo "  3. 生成阅读笔记和架构图"
 
-    # 如果启用仅比较模式
-    if [ "$ONLY_COMPARE" = true ] && [ $success_count -gt 1 ]; then
+    # 如果启用深度对比模式
+    if [ "$COMP_DEEP_ONLY" = true ] && [ $success_count -gt 1 ]; then
         echo ""
         print_header "=========================================="
-        print_header "  仅比较分析模式 (ONLY-COMP)"
+        print_header "  深度对比分析模式 (COMP-DEEP-ONLY)"
         print_header "=========================================="
         echo ""
-        print_info "已启用 -only-comp 参数，将直接生成横向对比（不逐个深度分析）"
+        print_info "已启用 -comp-deep-only 参数，将生成详细深度对比（不逐个分析）"
         print_info "已下载的论文目录："
         for dir in "${success_dirs[@]}"; do
             echo "  - $dir"
         done
         echo ""
         print_info "输出文件："
-        echo "  - $TASK_DIR/compare.md (横向对比文档)"
+        echo "  - $TASK_DIR/deep_comp.md (深度对比文档) ⭐"
+        echo "  - $TASK_DIR/deep_comp.html (深度对比流程图) ⭐"
+        echo ""
+        print_info "提示：让 Claude 完整阅读所有 PDF 并生成详细深度对比分析"
+
+        # 输出标记，方便 Claude 识别
+        echo ""
+        echo "COMP_DEEP_ONLY_MODE=true"
+        echo "COMPARE_DIRS=${success_dirs[*]}"
+        echo "COMPARE_OUTPUT_DIR=$TASK_DIR"
+
+    # 如果启用仅比较模式（快速）
+    elif [ "$ONLY_COMPARE" = true ] && [ $success_count -gt 1 ]; then
+        echo ""
+        print_header "=========================================="
+        print_header "  快速对比分析模式 (ONLY-COMP)"
+        print_header "=========================================="
+        echo ""
+        print_info "已启用 -only-comp 参数，将直接生成快速对比（不逐个深度分析）"
+        print_info "已下载的论文目录："
+        for dir in "${success_dirs[@]}"; do
+            echo "  - $dir"
+        done
+        echo ""
+        print_info "输出文件："
+        echo "  - $TASK_DIR/compare.md (快速对比文档)"
         echo "  - $TASK_DIR/compare.html (对比流程图)"
         echo ""
-        print_info "提示：让 Claude 直接读取 PDF 并生成横向对比分析"
+        print_info "提示：让 Claude 快速读取 PDF 并生成对比分析"
 
         # 输出标记，方便 Claude 识别
         echo ""
@@ -415,7 +446,7 @@ main() {
         echo "COMPARE_MODE=true"
         echo "COMPARE_DIRS=${success_dirs[*]}"
         echo "COMPARE_OUTPUT_DIR=$TASK_DIR"
-    elif [ "$ENABLE_COMPARE" = true ] || [ "$ONLY_COMPARE" = true ]; then
+    elif [ "$ENABLE_COMPARE" = true ] || [ "$ONLY_COMPARE" = true ] || [ "$COMP_DEEP_ONLY" = true ]; then
         print_warning "比较分析需要至少 2 篇论文，当前仅有 $success_count 篇"
     fi
 }

@@ -288,24 +288,50 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 4. 生成 `<task_dir>/compare.md`（横向对比文档）
 5. 可选生成 `<task_dir>/compare.html`（对比流程图）
 
-#### 模式 2：仅对比（-only-comp）⭐ 快速模式
+#### 模式 2：快速对比（-only-comp）⚡
 
 **仅一个阶段：快速对比**
 1. 下载所有论文 PDF
 2. **跳过逐个深度分析**
-3. 直接读取 PDF 提取关键信息
-4. 生成 `<task_dir>/compare.md`（横向对比文档）
+3. 快速读取 PDF 提取关键信息（摘要、方法概览、性能表格）
+4. 生成 `<task_dir>/compare.md`（快速对比文档）
 5. 生成 `<task_dir>/compare.html`（对比流程图）
 
 **适用场景**：
 - ✅ 快速了解多篇论文的差异
 - ✅ 技术选型的初步调研
 - ✅ 不需要每篇论文的详细分析
-- ✅ 节省时间（跳过8章深度分析）
+- ✅ 节省时间（快速提取）
 
 **使用方式**：
 ```bash
 /task_auto -link {url1,url2,url3} -dir task_1_vla -only-comp
+```
+
+#### 模式 3：深度对比（-comp-deep-only）⭐ 推荐
+
+**仅一个阶段：深度对比**
+1. 下载所有论文 PDF
+2. **跳过逐个深度分析**（不生成单独的 after_read_paper.md）
+3. **完整阅读每篇 PDF**，提取详细信息
+4. 进行深度的横向对比分析
+5. 生成 `<task_dir>/deep_comp.md`（**非常详细**的深度对比文档）
+6. 生成 `<task_dir>/deep_comp.html`（**丰富的**对比流程图和可视化）
+
+**与 -only-comp 的区别**：
+- `-only-comp`：快速提取，适度对比（10章结构）
+- `-comp-deep-only`：完整阅读，深度对比（**15章+结构**，更详细）
+
+**适用场景**：
+- ✅ 深度技术选型（需要全面评估）
+- ✅ 学术文献综述（需要详细对比）
+- ✅ 投资决策（需要全面了解）
+- ✅ 不需要单独分析文档，只需要对比
+- ✅ 相比 -comp 节省单独分析的时间，但对比更深入
+
+**使用方式**：
+```bash
+/task_auto -link {url1,url2,url3} -dir task_1_vla -comp-deep-only
 ```
 
 ### 输出文件格式
@@ -421,7 +447,7 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 # - task_2_encoder/arxiv-*/analysis/ (各自分析)
 # - task_2_encoder/compare.md (横向对比)
 
-# 示例 3: 快速对比（不逐个分析）⭐
+# 示例 3: 快速对比（不逐个分析）⚡
 /task_auto -link {
   https://arxiv.org/abs/2010.11929,  # ViT
   https://arxiv.org/abs/2103.00020,  # CLIP
@@ -430,8 +456,20 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 
 # 输出（快速模式）：
 # - task_2_encoder/arxiv-*/download_ref/*.pdf (仅PDF)
-# - task_2_encoder/compare.md (横向对比) ⭐
+# - task_2_encoder/compare.md (快速对比) ⭐
 # - task_2_encoder/compare.html (对比流程图) ⭐
+
+# 示例 4: 深度对比（不逐个分析）⭐ 推荐
+/task_auto -link {
+  https://arxiv.org/abs/2010.11929,  # ViT
+  https://arxiv.org/abs/2103.00020,  # CLIP
+  https://arxiv.org/abs/2304.07193   # DINOv2
+} -dir task_2_encoder -comp-deep-only
+
+# 输出（深度对比模式）：
+# - task_2_encoder/arxiv-*/download_ref/*.pdf (仅PDF)
+# - task_2_encoder/deep_comp.md (深度对比，15+章) ⭐⭐
+# - task_2_encoder/deep_comp.html (丰富可视化) ⭐⭐
 ```
 
 ## 论文分析质量保证
@@ -632,6 +670,36 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 # - task_1_vla/compare.md (横向对比)
 # - task_1_vla/compare.html (对比流程图)
 ```
+
+### 三种对比模式详细对比
+
+| 特性 | -comp（完整） | -only-comp（快速） | -comp-deep-only（深度） |
+|------|-------------|------------------|---------------------|
+| **逐个深度分析** | ✅ 8章/篇 | ❌ 无 | ❌ 无 |
+| **PDF 阅读方式** | 完整阅读 | 快速提取 | **完整阅读** |
+| **after_read_paper.md** | ✅ 每篇都有 | ❌ 无 | ❌ 无 |
+| **analyse.html** | ✅ 每篇都有 | ❌ 无 | ❌ 无 |
+| **对比文档** | compare.md (10章) | compare.md (10章) | **deep_comp.md (15章)** |
+| **对比HTML** | compare.html (8图) | compare.html (8图) | **deep_comp.html (14图)** |
+| **对比章节数** | 10 | 10 | **15** |
+| **对比详细度** | 详细 | 适中 | **非常详细** |
+| **预计字数** | 15,000-20,000 | 10,000-15,000 | **30,000-50,000** |
+| **知识库引用** | 10-15个 | 10-15个 | **20-30个** |
+| **处理时间** | 最长（2-4h） | 最短（10-20min） | **中等（30-60min）** |
+| **适用场景** | 完整研究 | 快速调研 | **深度选型/综述** |
+
+**推荐使用场景**：
+
+1. **初步调研** → `-only-comp`（快速了解）
+2. **深度选型** → `-comp-deep-only`（详细对比）⭐ 推荐
+3. **学术研究** → `-comp`（每篇都需要详细分析）
+
+**为什么推荐 -comp-deep-only**：
+- ✅ 对比深度高（15章 vs 10章）
+- ✅ 不生成单独分析文档（节省时间）
+- ✅ 完整阅读理解（非快速提取）
+- ✅ 知识库深度整合（20-30个资源）
+- ✅ 兼顾深度和效率
 
 ## 参考知识库
 
