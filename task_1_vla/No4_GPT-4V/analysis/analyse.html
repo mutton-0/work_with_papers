@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPT-4V Architecture Flowchart</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .mermaid {
+            text-align: center;
+            background-color: white;
+            padding: 20px;
+            border-radius: 5px;
+        }
+        .note {
+            background-color: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .note h3 {
+            margin-top: 0;
+            color: #856404;
+        }
+        .legend {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        .legend h3 {
+            margin-top: 0;
+        }
+        .legend-item {
+            margin: 10px 0;
+            padding: 8px;
+            background-color: white;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>GPT-4V (GPT-4 with Vision) Architecture Flowchart</h1>
+
+        <div class="note">
+            <h3>Note on Architecture Details</h3>
+            <p>The GPT-4 Technical Report does not disclose specific architectural parameters (layers, dimensions, attention heads) for competitive and safety reasons. This diagram represents the conceptual architecture based on the described capabilities and standard Transformer-based multimodal systems. Specific dimensions are marked as variables where exact values are not provided.</p>
+        </div>
+
+        <div class="mermaid">
+graph TB
+    subgraph Input["Input Processing"]
+        TextInput["Text Input<br/>Tokenized Sequence"]
+        ImageInput["Image Input<br/>Raw Image Data<br/>(H × W × 3)"]
+    end
+
+    subgraph VisionEncoder["Vision Encoder (Architecture Not Disclosed)"]
+        ImagePreprocess["Image Preprocessing<br/>Resize & Normalize"]
+        VisionTransformer["Vision Transformer<br/>Layers: N_vision (undisclosed)<br/>Hidden Dim: D_vision (undisclosed)"]
+        PatchEmbed["Patch Embedding<br/>Convert image to tokens"]
+        VisualTokens["Visual Tokens<br/>Shape: (N_patches, D_vision)"]
+    end
+
+    subgraph TokenEmbedding["Token Embedding"]
+        TextEmbed["Text Token Embedding<br/>Vocab Size: V (undisclosed)<br/>Embedding Dim: D_model"]
+        PosEmbed["Positional Encoding<br/>Add position information"]
+    end
+
+    subgraph MultimodalFusion["Multimodal Fusion"]
+        Concatenate["Concatenate Visual & Text Tokens<br/>Interleaved Sequence<br/>(N_visual + N_text, D_model)"]
+        ProjectVision["Project Vision Features<br/>D_vision → D_model"]
+    end
+
+    subgraph TransformerDecoder["Transformer Decoder Stack"]
+        Layer1["Decoder Layer 1<br/>Self-Attention + FFN"]
+        Layer2["Decoder Layer 2<br/>Self-Attention + FFN"]
+        LayerN["Decoder Layer N<br/>(N layers, undisclosed)<br/>Hidden Dim: D_model (undisclosed)<br/>Attention Heads: H (undisclosed)"]
+
+        Layer1 --> Layer2
+        Layer2 -.-> LayerN
+    end
+
+    subgraph DecoderComponents["Decoder Layer Components"]
+        SelfAttn["Multi-Head Self-Attention<br/>Heads: H<br/>Processes text and vision jointly"]
+        LayerNorm1["Layer Normalization"]
+        FFN["Feed-Forward Network<br/>Hidden Dim: 4 × D_model<br/>Activation: GeLU (typical)"]
+        LayerNorm2["Layer Normalization"]
+        Residual["Residual Connections"]
+    end
+
+    subgraph OutputHead["Output Generation"]
+        FinalLayerNorm["Final Layer Normalization"]
+        OutputProjection["Output Projection<br/>D_model → Vocab Size"]
+        Softmax["Softmax<br/>Token Probability Distribution"]
+        NextToken["Next Token Prediction<br/>Autoregressive Generation"]
+    end
+
+    subgraph Training["Training Process"]
+        PreTraining["Pre-training<br/>Objective: Next Token Prediction<br/>Data: Internet + Proprietary<br/>Scale: Large (undisclosed)"]
+        RLHF["Post-training: RLHF<br/>Reward Model from Human Feedback<br/>Multiple-choice + Free-response"]
+        SafetyTraining["Safety Fine-tuning<br/>Rule-Based Reward Models<br/>Harmful Content Refusal"]
+    end
+
+    subgraph Optimization["Training Infrastructure"]
+        DistributedTraining["Distributed Training<br/>Azure AI Supercomputing<br/>Custom Framework"]
+        PredictableScaling["Predictable Scaling<br/>Performance forecasting from<br/>1/10,000th compute budget"]
+        Stability["Training Stability<br/>Advanced optimization techniques"]
+    end
+
+    %% Input to Processing
+    TextInput --> TextEmbed
+    ImageInput --> ImagePreprocess
+    ImagePreprocess --> PatchEmbed
+    PatchEmbed --> VisionTransformer
+    VisionTransformer --> VisualTokens
+
+    %% Embedding
+    TextEmbed --> PosEmbed
+    VisualTokens --> ProjectVision
+
+    %% Fusion
+    PosEmbed --> Concatenate
+    ProjectVision --> Concatenate
+
+    %% Decoder
+    Concatenate --> Layer1
+    LayerN --> FinalLayerNorm
+
+    %% Output
+    FinalLayerNorm --> OutputProjection
+    OutputProjection --> Softmax
+    Softmax --> NextToken
+
+    %% Training connections
+    PreTraining -.->|Initializes| TransformerDecoder
+    RLHF -.->|Aligns| TransformerDecoder
+    SafetyTraining -.->|Refines| TransformerDecoder
+
+    %% Infrastructure
+    DistributedTraining -.->|Enables| PreTraining
+    PredictableScaling -.->|Guides| PreTraining
+    Stability -.->|Ensures| PreTraining
+
+    style Input fill:#e3f2fd
+    style VisionEncoder fill:#fff3e0
+    style TokenEmbedding fill:#f3e5f5
+    style MultimodalFusion fill:#e8f5e9
+    style TransformerDecoder fill:#fce4ec
+    style DecoderComponents fill:#fff9c4
+    style OutputHead fill:#e0f2f1
+    style Training fill:#f3e5f5
+    style Optimization fill:#ede7f6
+        </div>
+
+        <div class="legend">
+            <h3>Architecture Components Legend</h3>
+
+            <div class="legend-item">
+                <strong>Vision Encoder:</strong> Processes raw image inputs and converts them to visual token representations. The specific architecture (e.g., ViT, custom design) is not disclosed in the technical report.
+            </div>
+
+            <div class="legend-item">
+                <strong>Patch Embedding:</strong> Divides the input image into patches and projects them into the model's embedding space. Standard approach in Vision Transformers.
+            </div>
+
+            <div class="legend-item">
+                <strong>Multimodal Fusion:</strong> Combines visual and text tokens into a unified sequence. GPT-4 processes interleaved sequences of text and images, allowing joint reasoning over both modalities.
+            </div>
+
+            <div class="legend-item">
+                <strong>Transformer Decoder:</strong> Standard decoder-only Transformer architecture (GPT architecture). Processes the fused multimodal sequence autoregressively. Number of layers, hidden dimensions, and attention heads are not disclosed.
+            </div>
+
+            <div class="legend-item">
+                <strong>Self-Attention:</strong> Multi-head attention mechanism that allows the model to attend to all previous tokens (both text and visual) in the sequence. This enables joint reasoning over multimodal inputs.
+            </div>
+
+            <div class="legend-item">
+                <strong>Pre-training:</strong> Large-scale training on internet data and proprietary datasets using next-token prediction objective. Training on both text and multimodal data.
+            </div>
+
+            <div class="legend-item">
+                <strong>RLHF (Reinforcement Learning from Human Feedback):</strong> Post-training process that aligns the model with human preferences. Uses reward models trained on human feedback from exam questions and free-response evaluations.
+            </div>
+
+            <div class="legend-item">
+                <strong>Predictable Scaling:</strong> OpenAI's methodology for forecasting final model performance from smaller training runs (using ~1/10,000th of the compute budget). This enables efficient model development and optimization.
+            </div>
+        </div>
+
+        <div class="note">
+            <h3>Key Capabilities</h3>
+            <ul>
+                <li><strong>Multimodal Processing:</strong> Accepts both text and image inputs in interleaved sequences</li>
+                <li><strong>Vision-Language Reasoning:</strong> Joint understanding of visual and textual information</li>
+                <li><strong>Autoregressive Generation:</strong> Generates text outputs token-by-token conditioned on multimodal context</li>
+                <li><strong>Human-Level Performance:</strong> Achieves human-level results on professional exams (e.g., 90th percentile on Uniform Bar Exam)</li>
+                <li><strong>Safety Alignment:</strong> Post-trained with RLHF to improve safety, reduce hallucinations, and align with human values</li>
+            </ul>
+        </div>
+
+        <div class="note">
+            <h3>Model Scale</h3>
+            <p>Due to competitive and safety considerations, the technical report does not disclose:</p>
+            <ul>
+                <li>Exact parameter count (estimated to be very large, potentially 1T+ parameters)</li>
+                <li>Number of Transformer layers</li>
+                <li>Hidden dimension size (D_model)</li>
+                <li>Number of attention heads</li>
+                <li>Training compute budget</li>
+                <li>Dataset size and composition</li>
+                <li>Vision encoder architecture details</li>
+            </ul>
+        </div>
+
+        <div class="note">
+            <h3>Training Details</h3>
+            <ul>
+                <li><strong>Infrastructure:</strong> Azure AI supercomputing infrastructure with custom distributed training framework</li>
+                <li><strong>Data:</strong> Publicly available internet data + licensed proprietary data (text and images)</li>
+                <li><strong>Objective:</strong> Next-token prediction with joint text-image training</li>
+                <li><strong>Post-training:</strong> Multiple rounds of RLHF using exam questions and human expert evaluations</li>
+                <li><strong>Safety:</strong> Additional safety reward signals and rule-based reward models</li>
+                <li><strong>Knowledge Cutoff:</strong> September 2021</li>
+            </ul>
+        </div>
+
+        <div class="legend">
+            <h3>Performance Highlights</h3>
+
+            <div class="legend-item">
+                <strong>Professional Exams:</strong>
+                <ul>
+                    <li>Uniform Bar Exam: 90th percentile</li>
+                    <li>LSAT: 88th percentile</li>
+                    <li>GRE Quantitative: 80th percentile</li>
+                    <li>GRE Verbal: 99th percentile</li>
+                </ul>
+            </div>
+
+            <div class="legend-item">
+                <strong>Academic Benchmarks:</strong>
+                <ul>
+                    <li>MMLU: 86.4% (vs GPT-3.5: 70.0%)</li>
+                    <li>GSM-8K (math): 92.0% (vs GPT-3.5: 57.1%)</li>
+                    <li>HumanEval (coding): 67.0% (vs GPT-3.5: 48.1%)</li>
+                    <li>HellaSwag: 95.3% (vs GPT-3.5: 85.5%)</li>
+                </ul>
+            </div>
+
+            <div class="legend-item">
+                <strong>Safety Improvements:</strong>
+                <ul>
+                    <li>82% reduction in responding to disallowed content</li>
+                    <li>29% increase in factual responses</li>
+                    <li>Improved refusal behavior for harmful requests</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+    </script>
+</body>
+</html>

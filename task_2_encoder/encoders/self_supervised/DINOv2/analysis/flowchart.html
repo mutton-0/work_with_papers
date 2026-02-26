@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DINOv2 Architecture Flowchart</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+        }
+        h2 {
+            color: #34495e;
+            margin-top: 40px;
+            margin-bottom: 20px;
+            border-left: 4px solid #3498db;
+            padding-left: 15px;
+        }
+        .mermaid {
+            background-color: #fafafa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border: 1px solid #e0e0e0;
+        }
+        .info-section {
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .info-section h3 {
+            color: #2980b9;
+            margin-top: 0;
+        }
+        .model-specs {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .spec-card {
+            background-color: white;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #3498db;
+        }
+        .spec-card h4 {
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+        }
+        .spec-card ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+        .spec-card li {
+            margin: 5px 0;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>DINOv2: Self-Supervised Vision Transformer Architecture</h1>
+
+        <div class="info-section">
+            <h3>Overview</h3>
+            <p>DINOv2 is a self-supervised learning method that produces robust visual features through self-distillation. It employs a student-teacher architecture where both networks are Vision Transformers, and the teacher is an exponential moving average of the student network.</p>
+        </div>
+
+        <h2>1. Overall DINOv2 Training Framework</h2>
+        <div class="mermaid">
+graph TB
+    subgraph Input["Input Processing"]
+        IMG[Input Image<br/>Variable Resolution]
+        AUG1[Data Augmentation<br/>View 1]
+        AUG2[Data Augmentation<br/>View 2]
+    end
+
+    subgraph Student["Student Network (ViT)"]
+        SPATCH1[Patch Embedding<br/>14×14 patches]
+        SPOS1[Position Encoding<br/>Added to patches]
+        STRANS1[Transformer Blocks<br/>MHSA + FFN<br/>12-40 layers]
+        SOUT1[Output Features<br/>CLS + Patch Tokens]
+        SHEAD1[DINO Head<br/>float32 gradients]
+    end
+
+    subgraph Teacher["Teacher Network (EMA)"]
+        TPATCH1[Patch Embedding<br/>14×14 patches]
+        TPOS1[Position Encoding<br/>Added to patches]
+        TTRANS1[Transformer Blocks<br/>MHSA + FFN<br/>12-40 layers]
+        TOUT1[Output Features<br/>CLS + Patch Tokens]
+        THEAD1[DINO Head<br/>float32 gradients]
+    end
+
+    subgraph Loss["Training Objective"]
+        DIST[Distillation Loss<br/>Student matches Teacher]
+        KOLEO[KoLeo Regularization<br/>Weight: 0.1<br/>Within GPU]
+        TOTAL[Total Loss]
+    end
+
+    subgraph EMA["Teacher Update"]
+        MOMENT[EMA Update<br/>Momentum: 0.994→1.0<br/>Cosine Schedule]
+    end
+
+    IMG --> AUG1
+    IMG --> AUG2
+    AUG1 --> SPATCH1
+    AUG2 --> TPATCH1
+
+    SPATCH1 --> SPOS1
+    SPOS1 --> STRANS1
+    STRANS1 --> SOUT1
+    SOUT1 --> SHEAD1
+
+    TPATCH1 --> TPOS1
+    TPOS1 --> TTRANS1
+    TTRANS1 --> TOUT1
+    TOUT1 --> THEAD1
+
+    SHEAD1 --> DIST
+    THEAD1 --> DIST
+    SOUT1 --> KOLEO
+
+    DIST --> TOTAL
+    KOLEO --> TOTAL
+
+    TOTAL --> MOMENT
+    MOMENT -.EMA Update.-> TTRANS1
+
+    style IMG fill:#e8f4f8
+    style Student fill:#e1f5e1
+    style Teacher fill:#fff4e1
+    style Loss fill:#ffe1e1
+    style EMA fill:#f0e1ff
+        </div>
+
+        <h2>2. Vision Transformer Architecture Details</h2>
+        <div class="mermaid">
+graph TB
+    subgraph VitInput["Input Layer"]
+        INPUT[Image Input<br/>H×W×3]
+        PATCH[Patch Partition<br/>14×14 patches<br/>Creates N patches]
+        LINEAR[Linear Projection<br/>To embedding dim]
+        CLS[CLS Token<br/>Prepended]
+        POS[Position Encoding<br/>Learnable]
+    end
+
+    subgraph TransBlock["Transformer Block × L layers"]
+        LN1[LayerNorm]
+        MHSA[Multi-Head Self-Attention<br/>6-24 heads]
+        SKIP1[Skip Connection]
+        LN2[LayerNorm]
+        FFN[Feed-Forward Network<br/>MLP or SwiGLU]
+        SKIP2[Skip Connection]
+        LS[LayerScale<br/>Init: 1e-5]
+    end
+
+    subgraph Output["Output Layer"]
+        CLSOUT[CLS Token<br/>For image-level tasks]
+        PATCHOUT[Patch Tokens<br/>For dense predictions]
+        BOTH[Combined Features<br/>Dim: 384-1536]
+    end
+
+    INPUT --> PATCH
+    PATCH --> LINEAR
+    LINEAR --> CLS
+    CLS --> POS
+
+    POS --> LN1
+    LN1 --> MHSA
+    MHSA --> LS
+    LS --> SKIP1
+    SKIP1 --> LN2
+    LN2 --> FFN
+    FFN --> SKIP2
+    SKIP2 -.Repeat L times.-> LN1
+
+    SKIP2 --> CLSOUT
+    SKIP2 --> PATCHOUT
+    CLSOUT --> BOTH
+    PATCHOUT --> BOTH
+
+    style VitInput fill:#e8f4f8
+    style TransBlock fill:#e1f5e1
+    style Output fill:#ffe8e1
+        </div>
+
+        <h2>3. Multi-Head Self-Attention Mechanism</h2>
+        <div class="mermaid">
+graph TB
+    subgraph MHSA["Multi-Head Self-Attention"]
+        INPUT_MHSA[Input Tokens<br/>N×D dimensions]
+
+        subgraph QKV["Linear Projections"]
+            PROJ_Q[Query Projection<br/>W_Q]
+            PROJ_K[Key Projection<br/>W_K]
+            PROJ_V[Value Projection<br/>W_V]
+        end
+
+        subgraph Heads["Parallel Attention Heads"]
+            HEAD1[Head 1<br/>D/h dimensions]
+            HEAD2[Head 2<br/>D/h dimensions]
+            HEADN[Head h<br/>D/h dimensions]
+        end
+
+        subgraph Attention["Attention Computation"]
+            SCORE[Scaled Dot-Product<br/>Q·K^T / sqrt(d_k)]
+            SOFT[Softmax<br/>Attention weights]
+            WEIGHT[Weighted Sum<br/>Attention·V]
+        end
+
+        CONCAT[Concatenate Heads<br/>Restore D dimensions]
+        OUTPUT_PROJ[Output Projection<br/>W_O]
+        OUTPUT_MHSA[Output Features<br/>N×D dimensions]
+    end
+
+    INPUT_MHSA --> PROJ_Q
+    INPUT_MHSA --> PROJ_K
+    INPUT_MHSA --> PROJ_V
+
+    PROJ_Q --> HEAD1
+    PROJ_Q --> HEAD2
+    PROJ_Q --> HEADN
+    PROJ_K --> HEAD1
+    PROJ_K --> HEAD2
+    PROJ_K --> HEADN
+    PROJ_V --> HEAD1
+    PROJ_V --> HEAD2
+    PROJ_V --> HEADN
+
+    HEAD1 --> SCORE
+    HEAD2 --> SCORE
+    HEADN --> SCORE
+
+    SCORE --> SOFT
+    SOFT --> WEIGHT
+
+    WEIGHT --> CONCAT
+    CONCAT --> OUTPUT_PROJ
+    OUTPUT_PROJ --> OUTPUT_MHSA
+
+    style QKV fill:#e8f4f8
+    style Heads fill:#e1f5e1
+    style Attention fill:#ffe8e1
+        </div>
+
+        <h2>4. Knowledge Distillation Pipeline</h2>
+        <div class="mermaid">
+graph LR
+    subgraph Scratch["Training from Scratch"]
+        DATA1[LVD-142M Dataset<br/>142M images]
+        VIT_G[ViT-g/14<br/>1536 dim, 40 layers<br/>625k iterations]
+        TEACHER_G[DINOv2-g Teacher<br/>Largest Model]
+    end
+
+    subgraph Distill["Knowledge Distillation"]
+        TEACHER_G2[DINOv2-g Teacher<br/>Frozen]
+
+        subgraph Students["Student Models"]
+            VIT_L[ViT-L/14<br/>1024 dim, 24 layers]
+            VIT_B[ViT-B/14<br/>768 dim, 18 layers]
+            VIT_S[ViT-S/14<br/>384 dim, 12 layers]
+        end
+
+        TRAIN_L[Train DINOv2-L<br/>625k iterations]
+        TRAIN_B[Train DINOv2-B<br/>625k iterations]
+        TRAIN_S[Train DINOv2-S<br/>625k iterations]
+    end
+
+    subgraph Final["Final Models"]
+        MODEL_G[DINOv2-g<br/>Strongest Performance]
+        MODEL_L[DINOv2-L<br/>Distilled]
+        MODEL_B[DINOv2-B<br/>Distilled]
+        MODEL_S[DINOv2-S<br/>Distilled]
+    end
+
+    DATA1 --> VIT_G
+    VIT_G --> TEACHER_G
+    TEACHER_G --> TEACHER_G2
+
+    TEACHER_G2 --> VIT_L
+    TEACHER_G2 --> VIT_B
+    TEACHER_G2 --> VIT_S
+
+    VIT_L --> TRAIN_L
+    VIT_B --> TRAIN_B
+    VIT_S --> TRAIN_S
+
+    TRAIN_L --> MODEL_L
+    TRAIN_B --> MODEL_B
+    TRAIN_S --> MODEL_S
+    TEACHER_G --> MODEL_G
+
+    style Scratch fill:#e8f4f8
+    style Distill fill:#e1f5e1
+    style Final fill:#ffe8e1
+        </div>
+
+        <h2>5. Feature Extraction for Different Tasks</h2>
+        <div class="mermaid">
+graph TB
+    subgraph Encoder["DINOv2 Encoder"]
+        IMG_IN[Input Image<br/>Variable Resolution]
+        VIT[Vision Transformer<br/>S/B/L/g variants]
+        FEATURES[Output Features<br/>CLS + N patch tokens]
+    end
+
+    subgraph ImageLevel["Image-Level Tasks"]
+        CLS_TOKEN[CLS Token<br/>Dim: 384-1536]
+        LINEAR_CLS[Linear Classifier]
+        CLASS_OUT[Classification Output<br/>K classes]
+
+        POOL[Average Pooling<br/>All tokens]
+        LINEAR_RET[Linear Layer]
+        RETRIEVAL[Retrieval Features<br/>L2-normalized]
+    end
+
+    subgraph Dense["Dense Prediction Tasks"]
+        PATCH_TOKENS[Patch Tokens<br/>N×D dimensions<br/>14×14 resolution]
+
+        subgraph Seg["Segmentation"]
+            UPSAMPLE1[Upsampling Layers<br/>Restore resolution]
+            SEG_HEAD[Segmentation Head]
+            SEG_OUT[Semantic Masks<br/>H×W×C]
+        end
+
+        subgraph Depth["Depth Estimation"]
+            UPSAMPLE2[Upsampling Layers<br/>Restore resolution]
+            DEPTH_HEAD[Depth Head]
+            DEPTH_OUT[Depth Map<br/>H×W]
+        end
+    end
+
+    IMG_IN --> VIT
+    VIT --> FEATURES
+
+    FEATURES --> CLS_TOKEN
+    FEATURES --> PATCH_TOKENS
+
+    CLS_TOKEN --> LINEAR_CLS
+    LINEAR_CLS --> CLASS_OUT
+
+    CLS_TOKEN --> POOL
+    POOL --> LINEAR_RET
+    LINEAR_RET --> RETRIEVAL
+
+    PATCH_TOKENS --> UPSAMPLE1
+    UPSAMPLE1 --> SEG_HEAD
+    SEG_HEAD --> SEG_OUT
+
+    PATCH_TOKENS --> UPSAMPLE2
+    UPSAMPLE2 --> DEPTH_HEAD
+    DEPTH_HEAD --> DEPTH_OUT
+
+    style Encoder fill:#e8f4f8
+    style ImageLevel fill:#e1f5e1
+    style Dense fill:#ffe8e1
+        </div>
+
+        <div class="info-section">
+            <h3>Model Specifications</h3>
+            <div class="model-specs">
+                <div class="spec-card">
+                    <h4>DINOv2-S (Small)</h4>
+                    <ul>
+                        <li>Embedding Dim: 384</li>
+                        <li>Heads: 6</li>
+                        <li>Layers: 12</li>
+                        <li>FFN: MLP</li>
+                        <li>Patch Size: 14×14</li>
+                        <li>Batch Size: 2048</li>
+                    </ul>
+                </div>
+                <div class="spec-card">
+                    <h4>DINOv2-B (Base)</h4>
+                    <ul>
+                        <li>Embedding Dim: 768</li>
+                        <li>Heads: 12</li>
+                        <li>Layers: 18</li>
+                        <li>FFN: MLP</li>
+                        <li>Patch Size: 14×14</li>
+                        <li>Batch Size: 2048</li>
+                    </ul>
+                </div>
+                <div class="spec-card">
+                    <h4>DINOv2-L (Large)</h4>
+                    <ul>
+                        <li>Embedding Dim: 1024</li>
+                        <li>Heads: 16</li>
+                        <li>Layers: 24</li>
+                        <li>FFN: MLP</li>
+                        <li>Patch Size: 14×14</li>
+                        <li>Batch Size: 2048</li>
+                    </ul>
+                </div>
+                <div class="spec-card">
+                    <h4>DINOv2-g (Giant)</h4>
+                    <ul>
+                        <li>Embedding Dim: 1536</li>
+                        <li>Heads: 24</li>
+                        <li>Layers: 40</li>
+                        <li>FFN: SwiGLU</li>
+                        <li>Patch Size: 14×14</li>
+                        <li>Batch Size: 3072</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <h3>Training Configuration</h3>
+            <ul>
+                <li><strong>Dataset:</strong> LVD-142M (142,199,386 curated images)</li>
+                <li><strong>Training Iterations:</strong> 625k iterations</li>
+                <li><strong>Optimizer:</strong> AdamW</li>
+                <li><strong>Learning Rate:</strong> 1e-3 (S/B/L), 3.5e-4 (g)</li>
+                <li><strong>Weight Decay:</strong> Cosine schedule from 0.04 to 0.2</li>
+                <li><strong>Warmup:</strong> 100k iterations</li>
+                <li><strong>Teacher Momentum:</strong> Cosine schedule from 0.994 to 1.0</li>
+                <li><strong>LayerScale:</strong> Initial value 1e-5</li>
+                <li><strong>KoLeo Weight:</strong> 0.1 (within GPU)</li>
+                <li><strong>Precision:</strong> float16 mixed precision, float32 for DINO heads</li>
+            </ul>
+        </div>
+
+        <div class="info-section">
+            <h3>Key Features</h3>
+            <ul>
+                <li><strong>Self-Supervised:</strong> No labels required for training</li>
+                <li><strong>Self-Distillation:</strong> Student learns from EMA teacher network</li>
+                <li><strong>Scale:</strong> Four model sizes (S/B/L/g) for different compute budgets</li>
+                <li><strong>Versatile:</strong> Supports both image-level and dense prediction tasks</li>
+                <li><strong>Efficient:</strong> Features compatible with simple linear classifiers</li>
+                <li><strong>Robust:</strong> Strong performance across diverse domains without fine-tuning</li>
+                <li><strong>Knowledge Distillation:</strong> Smaller models benefit from giant teacher</li>
+                <li><strong>Dense Predictions:</strong> Patch tokens enable segmentation and depth estimation</li>
+            </ul>
+        </div>
+
+        <div class="info-section">
+            <h3>Performance Characteristics</h3>
+            <ul>
+                <li>Closes performance gap with weakly-supervised methods across multiple benchmarks</li>
+                <li>Strong linear probing results on ImageNet and other classification datasets</li>
+                <li>Excellent transfer learning to various downstream tasks</li>
+                <li>Robust features for dense prediction tasks (segmentation, depth estimation)</li>
+                <li>Understanding of object parts and scene geometry regardless of domain</li>
+                <li>More carbon-efficient than text-guided alternatives (3.7 tons CO2eq for ViT-g)</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+    </script>
+</body>
+</html>

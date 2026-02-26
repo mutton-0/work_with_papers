@@ -31,6 +31,14 @@ task_1_vla:
       api_available: true
       status: "active"
       added: "2026-02-24"
+    
+    - name: Lerobot
+      url: https://huggingface.co/docs/lerobot/en/index
+      description: State-of-the-art machine learning for real-world robotics
+
+    - name: LIBERO
+      url: https://github.com/Lifelong-Robot-Learning/LIBERO
+      description: 机器人agent评价指标库
 
   # 论文搜索源
   paper_sources:

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PEFT方法对比 - Parameter-Efficient Fine-Tuning</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 { color: #667eea; font-size: 2.5em; margin-bottom: 10px; }
+        .subtitle { color: #666; font-size: 1.2em; }
+        .section {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+        h2 {
+            color: #667eea;
+            font-size: 1.8em;
+            margin-bottom: 20px;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .comparison-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+        .comparison-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+        }
+        .comparison-table tr:hover { background: #f8f9fa; }
+        .comparison-table tr.highlight { background: #e3f2fd; font-weight: 600; }
+        .mermaid { background: #f8f9fa; padding: 20px; border-radius: 10px; margin: 20px 0; }
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 30px 0;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        .note {
+            background: #fff3cd;
+            border-left: 5px solid #ffc107;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        .note h4 { color: #856404; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>PEFT方法对比分析</h1>
+            <div class="subtitle">Parameter-Efficient Fine-Tuning 完整对比</div>
+        </div>
+
+        <div class="section">
+            <h2>1. LoRA架构详解</h2>
+            <div class="mermaid">
+graph LR
+    X[输入 x<br/>维度: d] --> W[冻结权重 W<br/>d×d]
+    X --> LoRA[LoRA分支]
+    LoRA --> A[矩阵A<br/>d×r<br/>可训练]
+    A --> B[矩阵B<br/>r×d<br/>可训练]
+    B --> Scale[缩放: α/r]
+    W --> Add[相加]
+    Scale --> Add
+    Add --> Y[输出 y<br/>y = Wx + BAx·α/r]
+    
+    style X fill:#e3f2fd
+    style W fill:#ffcdd2
+    style A fill:#fff9c4
+    style B fill:#fff9c4
+    style Scale fill:#c8e6c9
+    style Add fill:#e1bee7
+    style Y fill:#c8e6c9
+            </div>
+            
+            <div class="note">
+                <h4>LoRA关键参数</h4>
+                <p><strong>rank (r):</strong> 低秩维度</p>
+                <ul style="margin-left: 20px;">
+                    <li>r=8: 基线，0.1%参数</li>
+                    <li>r=16: 标准，0.2%参数（推荐）</li>
+                    <li>r=32-64: 高性能，0.5-1%参数</li>
+                </ul>
+                <p><strong>alpha (α):</strong> 缩放因子，通常=2r</p>
+                <p><strong>目标模块:</strong> Q, K, V, O projections</p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>2. 方法对比表格</h2>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>方法</th>
+                        <th>可训练参数</th>
+                        <th>相对Full FT</th>
+                        <th>性能保持</th>
+                        <th>训练速度</th>
+                        <th>推理开销</th>
+                        <th>适用场景</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr style="background: #ffebee;">
+                        <td><strong>Full Fine-Tuning</strong></td>
+                        <td>100%</td>
+                        <td>1.0x</td>
+                        <td>100%</td>
+                        <td>1.0x</td>
+                        <td>0%</td>
+                        <td>资源充足，追求极致性能</td>
+                    </tr>
+                    <tr class="highlight">
+                        <td><strong>LoRA (r=16)</strong></td>
+                        <td>0.1-0.5%</td>
+                        <td>0.001x</td>
+                        <td>95-100%</td>
+                        <td>1.2x</td>
+                        <td>0% (合并后)</td>
+                        <td><strong>通用推荐</strong></td>
+                    </tr>
+                    <tr style="background: #c8e6c9;">
+                        <td><strong>QLoRA (4-bit)</strong></td>
+                        <td>0.2-1%</td>
+                        <td>0.001x</td>
+                        <td>95-98%</td>
+                        <td>0.8x</td>
+                        <td>0% (合并后)</td>
+                        <td>内存极限，单GPU训练大模型</td>
+                    </tr>
+                    <tr>
+                        <td><strong>AdaLoRA</strong></td>
+                        <td>0.1-0.5%</td>
+                        <td>0.001x</td>
+                        <td>96-100%</td>
+                        <td>1.1x</td>
+                        <td>0% (合并后)</td>
+                        <td>追求性能，自适应rank分配</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Adapter</strong></td>
+                        <td>0.5-2%</td>
+                        <td>0.005x</td>
+                        <td>92-98%</td>
+                        <td>1.3x</td>
+                        <td>5-10%</td>
+                        <td>多任务部署，需要快速切换</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prefix-Tuning</strong></td>
+                        <td>0.1-1%</td>
+                        <td>0.001x</td>
+                        <td>90-95%</td>
+                        <td>1.2x</td>
+                        <td>3-5%</td>
+                        <td>生成任务</td>
+                    </tr>
+                    <tr>
+                        <td><strong>BitFit</strong></td>
+                        <td>0.05-0.1%</td>
+                        <td>0.0005x</td>
+                        <td>85-92%</td>
+                        <td>1.5x</td>
+                        <td>0%</td>
+                        <td>极简场景，只调bias</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>3. 内存占用对比 (7B模型)</h2>
+            <div class="chart-container">
+                <canvas id="memoryChart"></canvas>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>4. 性能对比雷达图</h2>
+            <div class="chart-container">
+                <canvas id="performanceChart"></canvas>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>5. QLoRA详细架构</h2>
+            <div class="mermaid">
+graph TB
+    Model[预训练模型<br/>FP16/BF16] --> Quant[4-bit NF4量化<br/>Normal Float 4]
+    Quant --> Double[双重量化<br/>量化常数也量化]
+    Double --> Frozen[冻结量化模型<br/>7B仅需3.5GB]
+    
+    Frozen --> Compute[计算时反量化]
+    Compute --> BF16[BF16计算]
+    BF16 --> LoRA[LoRA Adapter<br/>r=64, 可训练]
+    
+    LoRA --> Back[反向传播<br/>仅更新LoRA]
+    Back --> Opt[Paged AdamW<br/>CPU-GPU内存分页]
+    Opt --> Update[更新LoRA权重]
+
+    style Model fill:#e3f2fd
+    style Quant fill:#ffebee
+    style Frozen fill:#f3e5f5
+    style BF16 fill:#fff3e0
+    style LoRA fill:#c8e6c9
+    style Opt fill:#b2dfdb
+            </div>
+            
+            <div class="note">
+                <h4>QLoRA突破</h4>
+                <p><strong>65B模型单卡训练:</strong> 在单张A100 48GB上训练65B参数模型</p>
+                <p><strong>内存节省:</strong> 90% vs Full Fine-Tuning</p>
+                <p><strong>性能保持:</strong> 达到Full FT的95-98%</p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>6. 方法选择决策树</h2>
+            <div class="mermaid">
+graph TD
+    Start[开始微调] --> Q1{内存是否受限?}
+    
+    Q1 -->|是| Q2{多大限制?}
+    Q1 -->|否| Q3{追求最佳性能?}
+    
+    Q2 -->|单卡24GB| QLoRA[<strong>QLoRA</strong><br/>r=64, 4-bit]
+    Q2 -->|单卡40GB| LoRASmall[<strong>LoRA</strong><br/>r=16]
+    
+    Q3 -->|是| Q4{多任务部署?}
+    Q3 -->|否| LoRAStd[<strong>LoRA r=16</strong><br/>标准选择]
+    
+    Q4 -->|是| Adapter[<strong>Adapter</strong><br/>易于切换]
+    Q4 -->|否| AdaLoRA[<strong>AdaLoRA</strong><br/>自适应rank]
+    
+    LoRAStd --> Q5{生成任务?}
+    Q5 -->|是| Prefix[<strong>Prefix-Tuning</strong>]
+    Q5 -->|否| End[<strong>LoRA</strong><br/>最佳选择]
+
+    style Start fill:#e3f2fd
+    style QLoRA fill:#c8e6c9
+    style LoRASmall fill:#fff9c4
+    style LoRAStd fill:#ffe0b2
+    style Adapter fill:#e1f5fe
+    style AdaLoRA fill:#f3e5f5
+    style End fill:#a5d6a7
+            </div>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({ startOnLoad: true, theme: 'default' });
+
+        // 内存对比柱状图
+        const memoryCtx = document.getElementById('memoryChart').getContext('2d');
+        new Chart(memoryCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Full FT', 'LoRA (r=16)', 'QLoRA (4-bit)'],
+                datasets: [
+                    {
+                        label: '参数 (GB)',
+                        data: [14, 14, 3.5],
+                        backgroundColor: 'rgba(255, 99, 132, 0.7)'
+                    },
+                    {
+                        label: '梯度 (GB)',
+                        data: [14, 0.02, 0.04],
+                        backgroundColor: 'rgba(54, 162, 235, 0.7)'
+                    },
+                    {
+                        label: '优化器 (GB)',
+                        data: [56, 0.08, 0.16],
+                        backgroundColor: 'rgba(255, 206, 86, 0.7)'
+                    },
+                    {
+                        label: '激活 (GB)',
+                        data: [20, 20, 8],
+                        backgroundColor: 'rgba(75, 192, 192, 0.7)'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: '7B模型内存占用对比',
+                        font: { size: 18 }
+                    }
+                },
+                scales: {
+                    x: { stacked: true },
+                    y: { stacked: true, title: { display: true, text: '内存 (GB)' } }
+                }
+            }
+        });
+
+        // 性能雷达图
+        const perfCtx = document.getElementById('performanceChart').getContext('2d');
+        new Chart(perfCtx, {
+            type: 'radar',
+            data: {
+                labels: ['性能保持', '训练速度', '内存效率', '推理速度', '易用性'],
+                datasets: [
+                    {
+                        label: 'LoRA',
+                        data: [97, 85, 99, 100, 95],
+                        backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        pointBackgroundColor: 'rgba(102, 126, 234, 1)'
+                    },
+                    {
+                        label: 'QLoRA',
+                        data: [96, 80, 100, 100, 90],
+                        backgroundColor: 'rgba(76, 175, 80, 0.2)',
+                        borderColor: 'rgba(76, 175, 80, 1)',
+                        pointBackgroundColor: 'rgba(76, 175, 80, 1)'
+                    },
+                    {
+                        label: 'Adapter',
+                        data: [94, 75, 95, 90, 85],
+                        backgroundColor: 'rgba(255, 152, 0, 0.2)',
+                        borderColor: 'rgba(255, 152, 0, 1)',
+                        pointBackgroundColor: 'rgba(255, 152, 0, 1)'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: 'PEFT方法综合性能对比',
+                        font: { size: 18 }
+                    }
+                },
+                scales: {
+                    r: {
+                        beginAtZero: true,
+                        max: 100
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

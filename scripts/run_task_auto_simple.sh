@@ -29,9 +29,9 @@ extract_folder_name_from_url() {
 
     # 如果是 arXiv 链接
     if [[ "$url" == *"arxiv.org"* ]]; then
-        # 提取 arXiv ID
-        local arxiv_id=$(echo "$url" | grep -oP '[0-9]{4}\.[0-9]{4,5}' | head -1)
-        if [ -n "$arxiv_id" ]; then
+        # 提取 arXiv ID (兼容 macOS)
+        local arxiv_id=$(echo "$url" | sed -E 's/.*([0-9]{4}\.[0-9]{4,5}).*/\1/' | head -1)
+        if [ -n "$arxiv_id" ] && [[ "$arxiv_id" =~ ^[0-9]{4}\.[0-9]{4,5}$ ]]; then
             folder_name="arxiv-${arxiv_id}"
         fi
     fi
@@ -75,12 +75,12 @@ process_single_pdf() {
     local pdf_filename=""
 
     if [[ "$pdf_url" == *"arxiv.org/abs/"* ]]; then
-        local arxiv_id=$(echo "$pdf_url" | grep -oP '(?<=arxiv.org/abs/)[0-9.]+')
+        local arxiv_id=$(echo "$pdf_url" | sed -E 's|.*arxiv.org/abs/([0-9.]+).*|\1|')
         pdf_download_url="https://arxiv.org/pdf/${arxiv_id}.pdf"
         pdf_filename="${arxiv_id}.pdf"
     elif [[ "$pdf_url" == *"arxiv.org/pdf/"* ]]; then
         pdf_download_url="$pdf_url"
-        local arxiv_id=$(echo "$pdf_url" | grep -oP '[0-9]{4}\.[0-9]{4,5}')
+        local arxiv_id=$(echo "$pdf_url" | sed -E 's/.*([0-9]{4}\.[0-9]{4,5}).*/\1/')
         pdf_filename="${arxiv_id}.pdf"
     elif [[ "$pdf_url" == *".pdf" ]]; then
         pdf_download_url="$pdf_url"

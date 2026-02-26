@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SigLIP Architecture Flowchart</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        .diagram-section {
+            margin-bottom: 40px;
+        }
+        .diagram-title {
+            color: #34495e;
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #3498db;
+        }
+        .mermaid {
+            background-color: #fafafa;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 30px;
+        }
+        .comparison-item {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+        }
+        .comparison-item h3 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        .comparison-item.clip {
+            border-left-color: #e74c3c;
+        }
+        .comparison-item.siglip {
+            border-left-color: #27ae60;
+        }
+        .key-points {
+            background-color: #e8f4f8;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+        .key-points h3 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        .key-points ul {
+            margin: 10px 0;
+            padding-left: 25px;
+        }
+        .key-points li {
+            margin: 8px 0;
+            color: #34495e;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>SigLIP Architecture Flowchart</h1>
+        <p class="subtitle">Sigmoid Loss for Language Image Pre-Training</p>
+
+        <div class="diagram-section">
+            <h2 class="diagram-title">Overall SigLIP Architecture</h2>
+            <div class="mermaid">
+graph TB
+    subgraph Input["Input Data"]
+        I["Image<br/>224×224 or 256×256 or 384×384"]
+        T["Text<br/>max 64 tokens"]
+    end
+
+    subgraph ImageEncoder["Image Encoder (Vision Transformer)"]
+        I --> P["Patch Embedding<br/>16×16 patches → d=768/1024"]
+        P --> PE1["+ Position Encoding"]
+        PE1 --> ViT["ViT Layers<br/>L=12 (ViT-B) or L=24 (ViT-L)<br/>heads=12/16, d_mlp=3072/4096"]
+        ViT --> CLS1["[CLS] Token<br/>d=768/1024"]
+        CLS1 --> PROJ1["Linear Projection<br/>d → d_emb"]
+        PROJ1 --> NORM1["L2 Normalization<br/>→ unit sphere"]
+    end
+
+    subgraph TextEncoder["Text Encoder (Transformer)"]
+        T --> TOK["Tokenization<br/>SentencePiece vocab=32000"]
+        TOK --> EMB["Token Embedding<br/>d=768"]
+        EMB --> PE2["+ Position Encoding"]
+        PE2 --> TF["Transformer Layers<br/>L=12, heads=12<br/>d_mlp=3072, bidirectional"]
+        TF --> CLS2["[CLS] Token<br/>d=768"]
+        CLS2 --> PROJ2["Linear Projection<br/>d → d_emb"]
+        PROJ2 --> NORM2["L2 Normalization<br/>→ unit sphere"]
+    end
+
+    subgraph SharedEmbedding["Shared Embedding Space"]
+        NORM1 --> IE["Image Embedding<br/>I_emb ∈ R^d_emb"]
+        NORM2 --> TE["Text Embedding<br/>T_emb ∈ R^d_emb"]
+    end
+
+    subgraph SimilarityComputation["Similarity Computation"]
+        IE --> SIM["Cosine Similarity<br/>s = <I_emb, T_emb>"]
+        TE --> SIM
+        SIM --> LOGITS["Scaled Logits<br/>t = τ × s + b<br/>τ=10.0, b=-10.0 (learnable)"]
+    end
+
+    subgraph Loss["Sigmoid Loss Function"]
+        LOGITS --> PAIRS["Generate All Pairs<br/>N images × N texts = N² pairs"]
+        PAIRS --> LABELS["Labels: z=1 (match), z=-1 (mismatch)"]
+        LABELS --> SIGLOSS["Sigmoid Loss<br/>L = -Σ log(σ(z × t))<br/>Independent pair-wise classification"]
+    end
+
+    SIGLOSS --> OPT["Optimization<br/>AdamW, lr=1e-3, wd=0.2<br/>Cosine decay, 2M steps"]
+
+    style I fill:#e3f2fd
+    style T fill:#fff3e0
+    style ViT fill:#bbdefb
+    style TF fill:#ffe0b2
+    style IE fill:#c8e6c9
+    style TE fill:#c8e6c9
+    style SIGLOSS fill:#ffcdd2
+    style LOGITS fill:#f8bbd0
+            </div>
+        </div>
+
+        <div class="diagram-section">
+            <h2 class="diagram-title">SigLIP vs CLIP Loss Comparison</h2>
+            <div class="mermaid">
+graph LR
+    subgraph CLIP["CLIP: Softmax Contrastive Loss"]
+        direction TB
+        C1["Batch: N image-text pairs"] --> C2["Compute N×N similarities"]
+        C2 --> C3["Softmax over N similarities<br/>per row/column"]
+        C3 --> C4["Loss: -log(exp(t_ii) / Σ_j exp(t_ij))<br/>Couples all pairs globally"]
+        C4 --> C5["Requires large batch (32K+)<br/>Memory: O(N²), Communication: O(N²P)"]
+    end
+
+    subgraph SigLIP["SigLIP: Sigmoid Pairwise Loss"]
+        direction TB
+        S1["Batch: N image-text pairs"] --> S2["Compute N×N similarities"]
+        S2 --> S3["Independent sigmoid<br/>per pair"]
+        S3 --> S4["Loss: -Σ log(σ(z × t))<br/>Each pair treated independently"]
+        S4 --> S5["Works with small batch (256+)<br/>Memory: O(N), Communication: O(NP)"]
+    end
+
+    style C4 fill:#ffcdd2
+    style C5 fill:#ef9a9a
+    style S4 fill:#c8e6c9
+    style S5 fill:#a5d6a7
+            </div>
+        </div>
+
+        <div class="comparison">
+            <div class="comparison-item clip">
+                <h3>CLIP: Softmax Loss</h3>
+                <p><strong>Formula:</strong></p>
+                <code>L = -log(exp(t_i) / Σ_j exp(t_j))</code>
+                <p><strong>Properties:</strong></p>
+                <ul>
+                    <li>Global normalization over batch</li>
+                    <li>Each sample's gradient depends on all others</li>
+                    <li>Requires large batch for good negatives (32K-64K)</li>
+                    <li>Memory: O(N²) for similarity matrix</li>
+                    <li>All-gather communication needed</li>
+                </ul>
+                <p><strong>Batch Size Impact:</strong></p>
+                <ul>
+                    <li>Batch 32K: 76.2% ImageNet accuracy</li>
+                    <li>Batch 256: 71.3% (-4.9% degradation)</li>
+                </ul>
+            </div>
+
+            <div class="comparison-item siglip">
+                <h3>SigLIP: Sigmoid Loss</h3>
+                <p><strong>Formula:</strong></p>
+                <code>L = -Σ log(σ(z × (τ×t + b)))</code>
+                <p><strong>Properties:</strong></p>
+                <ul>
+                    <li>Independent pair-wise classification</li>
+                    <li>Each pair's gradient is independent</li>
+                    <li>Works well with small batches (256-1K)</li>
+                    <li>Memory: O(N) for processing</li>
+                    <li>No global synchronization needed</li>
+                </ul>
+                <p><strong>Batch Size Impact:</strong></p>
+                <ul>
+                    <li>Batch 32K: 78.4% ImageNet accuracy</li>
+                    <li>Batch 256: 77.8% (-0.6% minimal loss)</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="diagram-section">
+            <h2 class="diagram-title">Detailed Vision Transformer Architecture</h2>
+            <div class="mermaid">
+graph TB
+    IMG["Input Image<br/>H×W×3"] --> PATCH["Patch Extraction<br/>16×16 patches<br/>→ (H/16)×(W/16) patches"]
+    PATCH --> FLATTEN["Flatten & Linear<br/>patch_dim=16×16×3=768<br/>→ d=768/1024"]
+    FLATTEN --> CLSTOK["Prepend [CLS] Token<br/>learnable embedding"]
+    CLSTOK --> POSEMB["+ Position Embedding<br/>learnable or sinusoidal"]
+
+    POSEMB --> L1["ViT Layer 1"]
+    L1 --> L2["ViT Layer 2"]
+    L2 --> LDOTS["..."]
+    LDOTS --> LN["ViT Layer L<br/>L=12 (ViT-B) or 24 (ViT-L)"]
+
+    subgraph VitLayer["ViT Layer Structure"]
+        LN1["Layer Norm"] --> MHSA["Multi-Head Self-Attention<br/>heads=12/16<br/>d_head=64"]
+        MHSA --> ADD1["+ Residual"]
+        ADD1 --> LN2["Layer Norm"]
+        LN2 --> MLP["MLP<br/>d → d_mlp → d<br/>GELU activation<br/>d_mlp=3072/4096"]
+        MLP --> ADD2["+ Residual"]
+    end
+
+    LN --> FINAL["Final Layer Norm"]
+    FINAL --> EXTRACT["Extract [CLS] Token<br/>position 0"]
+    EXTRACT --> PROJECT["Linear Projection<br/>d → d_emb"]
+    PROJECT --> NORMALIZE["L2 Normalize"]
+    NORMALIZE --> OUTPUT["Image Embedding<br/>||v|| = 1"]
+
+    style MHSA fill:#bbdefb
+    style MLP fill:#90caf9
+    style NORMALIZE fill:#c8e6c9
+    style OUTPUT fill:#a5d6a7
+            </div>
+        </div>
+
+        <div class="diagram-section">
+            <h2 class="diagram-title">Training Pipeline with Sigmoid Loss</h2>
+            <div class="mermaid">
+graph TB
+    START["Training Batch<br/>N image-text pairs"] --> ENCODE["Parallel Encoding"]
+
+    subgraph Encoding["Dual Encoding"]
+        ENCODE --> ENC_IMG["Encode N images<br/>→ I_emb [N×d_emb]"]
+        ENCODE --> ENC_TXT["Encode N texts<br/>→ T_emb [N×d_emb]"]
+    end
+
+    ENC_IMG --> NORM["Normalize Embeddings<br/>L2 norm → unit vectors"]
+    ENC_TXT --> NORM
+
+    NORM --> SIM_MATRIX["Compute Similarity Matrix<br/>S = I_emb @ T_emb^T<br/>S ∈ R^(N×N)"]
+
+    SIM_MATRIX --> SCALE["Scale with Temperature & Bias<br/>logits = τ × S + b<br/>τ and b are learnable"]
+
+    SCALE --> PAIRS["Generate N² pairs<br/>(i,j) for all i,j ∈ [1,N]"]
+
+    PAIRS --> LABEL["Assign Labels<br/>z_ij = 1 if i=j (match)<br/>z_ij = -1 if i≠j (mismatch)"]
+
+    LABEL --> SIGLOSS["Compute Sigmoid Loss<br/>L = -1/N² × Σ_ij log(σ(z_ij × logits_ij))<br/>Binary classification per pair"]
+
+    SIGLOSS --> BACKWARD["Backward Pass<br/>Compute gradients"]
+
+    BACKWARD --> UPDATE["Update Parameters<br/>AdamW optimizer<br/>lr with cosine decay"]
+
+    UPDATE --> CHECK{"Converged?<br/>2M steps"}
+    CHECK -->|No| START
+    CHECK -->|Yes| DONE["Training Complete<br/>Save model checkpoints"]
+
+    style SIGLOSS fill:#ffcdd2
+    style UPDATE fill:#c8e6c9
+    style DONE fill:#a5d6a7
+            </div>
+        </div>
+
+        <div class="diagram-section">
+            <h2 class="diagram-title">Zero-Shot Inference Pipeline</h2>
+            <div class="mermaid">
+graph LR
+    subgraph ZeroShotClassification["Zero-Shot Image Classification"]
+        IMG1["Input Image"] --> VENC1["Vision Encoder<br/>→ image_emb"]
+        CLASSES["Class Names<br/>[cat, dog, bird, ...]"] --> PROMPTS["Generate Prompts<br/>A photo of a {class}"]
+        PROMPTS --> TENC1["Text Encoder<br/>→ text_embs [K×d]"]
+        VENC1 --> DOT1["Compute Similarities<br/>s_k = <image_emb, text_emb_k>"]
+        TENC1 --> DOT1
+        DOT1 --> ARGMAX["Select Max<br/>class = argmax(s_k)"]
+        ARGMAX --> PRED1["Predicted Class"]
+    end
+
+    subgraph Retrieval["Image-Text Retrieval"]
+        IMG2["Query Image"] --> VENC2["Vision Encoder"]
+        CORPUS["Text Corpus"] --> TENC2["Text Encoder<br/>→ text_embs [M×d]"]
+        VENC2 --> SIM2["Compute Similarities<br/>s_m = <img_emb, text_emb_m>"]
+        TENC2 --> SIM2
+        SIM2 --> TOPK["Sort & Select Top-K<br/>by similarity"]
+        TOPK --> RESULTS["Retrieved Texts"]
+    end
+
+    style PRED1 fill:#a5d6a7
+    style RESULTS fill:#a5d6a7
+            </div>
+        </div>
+
+        <div class="key-points">
+            <h3>Key Architectural Innovations</h3>
+            <ul>
+                <li><strong>Sigmoid Loss:</strong> Replaces softmax with independent pairwise binary classification, enabling training with 64× smaller batches without accuracy loss</li>
+                <li><strong>Learnable Temperature and Bias:</strong> τ and b parameters are learned during training, initialized to 10.0 and -10.0 respectively, providing 1.6% accuracy improvement</li>
+                <li><strong>Memory Efficiency:</strong> O(N) memory complexity vs CLIP's O(N²), eliminates need for all-gather communication with small batches</li>
+                <li><strong>Batch Size Robustness:</strong> SigLIP maintains 77.8% ImageNet accuracy at batch size 256, while CLIP drops to 71.3% (-4.9%)</li>
+                <li><strong>Architecture Compatibility:</strong> Uses standard ViT and Transformer encoders, compatible with all CLIP model sizes (ViT-B/16, ViT-L/16, etc.)</li>
+                <li><strong>Training Efficiency:</strong> 4× faster training with batch size 256 compared to CLIP at same batch size, enables single-machine training</li>
+                <li><strong>Zero-Shot Performance:</strong> Achieves 78.4% on ImageNet (ViT-B/16-256), outperforming CLIP's 76.2% at same compute budget</li>
+                <li><strong>Gradient Independence:</strong> Each image-text pair's gradient is computed independently, providing more stable and direct supervision signals</li>
+            </ul>
+        </div>
+
+        <div class="key-points">
+            <h3>Model Specifications Summary</h3>
+            <ul>
+                <li><strong>ViT-B/16:</strong> 12 layers, 768 hidden dim, 3072 MLP dim, 12 heads, ~86M parameters, 224/256/384 resolution</li>
+                <li><strong>ViT-L/16:</strong> 24 layers, 1024 hidden dim, 4096 MLP dim, 16 heads, ~307M parameters, 256/384 resolution</li>
+                <li><strong>Text Encoder:</strong> 12 layers, 768 hidden dim, 3072 MLP dim, 12 heads, ~63M parameters, max 64 tokens</li>
+                <li><strong>Training:</strong> WebLI dataset (10B pairs), AdamW optimizer, 2M steps, cosine lr decay, batch 256-16K</li>
+                <li><strong>Embedding Space:</strong> Shared d_emb=768 (ViT-B) or 1024 (ViT-L), L2 normalized to unit sphere</li>
+                <li><strong>Performance:</strong> ImageNet 78.4% (ViT-B/16-256), 82.0% (ViT-L/16-256), superior robustness on distribution shifts</li>
+            </ul>
+        </div>
+
+        <div class="key-points">
+            <h3>Comparison: CLIP vs SigLIP</h3>
+            <ul>
+                <li><strong>Loss Function:</strong> CLIP uses softmax over batch (coupled), SigLIP uses sigmoid per pair (independent)</li>
+                <li><strong>Batch Size:</strong> CLIP requires 32K-64K, SigLIP works well with 256-1K</li>
+                <li><strong>Memory:</strong> CLIP O(N²), SigLIP O(N)</li>
+                <li><strong>Communication:</strong> CLIP needs all-gather (O(N²P)), SigLIP minimal (O(NP))</li>
+                <li><strong>Training Speed:</strong> SigLIP 4× faster at batch 256</li>
+                <li><strong>Accuracy:</strong> SigLIP +2.2% on ImageNet at same compute (78.4% vs 76.2%)</li>
+                <li><strong>Robustness:</strong> SigLIP shows better performance on distribution shift benchmarks (ImageNet-V2, -A, -R, -Sketch)</li>
+                <li><strong>Accessibility:</strong> SigLIP can be trained on single machine with 8 GPUs, CLIP requires multi-node clusters</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLaVA-OneVision Architecture</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .mermaid {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .legend {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+        .legend h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .legend ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .legend li {
+            margin: 10px 0;
+            padding: 5px;
+        }
+        .note {
+            background-color: #fff3cd;
+            padding: 15px;
+            border-left: 4px solid #ffc107;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LLaVA-OneVision-72B Architecture Flowchart</h1>
+
+        <div class="mermaid">
+graph TD
+    subgraph Input["Input Layer"]
+        I1["Single Image<br/>Variable Resolution<br/>Max: 729 tokens"]
+        I2["Multi-Image<br/>Up to 12 images<br/>384x384 each<br/>Max: 12 x 729 tokens"]
+        I3["Video<br/>Up to 32 frames<br/>196 tokens/frame<br/>Max: 32 x 196 tokens"]
+        T1["Text Instruction<br/>Tokenized Input"]
+    end
+
+    subgraph VisionProcessing["Vision Processing"]
+        VP1["AnyRes Strategy<br/>Image Partitioning"]
+        VP2["Image Resizing<br/>Padding Strategy<br/>Maintain Aspect Ratio"]
+        VP3["Frame Sampling<br/>Bilinear Interpolation<br/>Temporal Downsampling"]
+    end
+
+    subgraph VisionEncoder["Vision Encoder: SigLIP-SO400M"]
+        VE1["Patch Embedding<br/>384x384 per patch"]
+        VE2["Vision Transformer<br/>Pre-trained Frozen"]
+        VE3["Visual Features<br/>dim: SigLIP output"]
+    end
+
+    subgraph Projector["Linear Projector"]
+        P1["Linear Mapping<br/>Vision to Language Space"]
+        P2["Output dim: 8192<br/>Match Qwen2 embedding"]
+    end
+
+    subgraph TokenMerge["Token Integration"]
+        TM1["Vision Token Insertion<br/>Special marker: &lt;image&gt;"]
+        TM2["Text Token Processing<br/>Qwen2 Tokenizer"]
+        TM3["Unified Token Sequence<br/>Vision + Text interleaved"]
+    end
+
+    subgraph LanguageModel["Language Model: Qwen2-72B"]
+        LM1["Token Embedding<br/>dim: 8192<br/>vocab: 151,936"]
+        LM2["Transformer Layers<br/>80 layers<br/>64 attention heads"]
+        LM3["Self-Attention<br/>Cross-modal reasoning"]
+        LM4["Feed-Forward<br/>Hidden dim: 8192"]
+    end
+
+    subgraph Output["Output Generation"]
+        O1["Text Decoder<br/>Auto-regressive generation"]
+        O2["Final Response<br/>Vision-grounded text"]
+    end
+
+    I1 --> VP1
+    I2 --> VP2
+    I3 --> VP3
+
+    VP1 --> VE1
+    VP2 --> VE1
+    VP3 --> VE1
+
+    VE1 --> VE2
+    VE2 --> VE3
+    VE3 --> P1
+
+    P1 --> P2
+    P2 --> TM1
+
+    T1 --> TM2
+    TM1 --> TM3
+    TM2 --> TM3
+
+    TM3 --> LM1
+    LM1 --> LM2
+    LM2 --> LM3
+    LM3 --> LM4
+    LM4 --> O1
+    O1 --> O2
+
+    style Input fill:#e3f2fd
+    style VisionProcessing fill:#fff3e0
+    style VisionEncoder fill:#f3e5f5
+    style Projector fill:#e8f5e9
+    style TokenMerge fill:#fce4ec
+    style LanguageModel fill:#e1f5fe
+    style Output fill:#f1f8e9
+        </div>
+
+        <div class="mermaid">
+graph LR
+    subgraph TrainingStages["Training Pipeline"]
+        S1["Stage 1:<br/>Single-Image Pre-training<br/>Vision-Language Alignment"]
+        S2["Stage 2:<br/>Multi-Modal Joint Training<br/>Single + Multi + Video"]
+    end
+
+    subgraph DataFlow["Data Processing"]
+        D1["High-Quality Curation<br/>Diverse Task Coverage"]
+        D2["Token Balancing<br/>Mixed-Modality Batches"]
+        D3["Quality Control<br/>Filtering & Re-captioning"]
+    end
+
+    subgraph Optimization["Training Strategy"]
+        Opt1["Optimizer: AdamW<br/>Cosine LR Schedule"]
+        Opt2["Frozen: Vision Encoder<br/>Trainable: Projector + LLM"]
+        Opt3["Mixed Precision Training<br/>Gradient Accumulation"]
+    end
+
+    S1 --> S2
+    D1 --> D2
+    D2 --> D3
+    D3 --> S1
+    D3 --> S2
+    Opt1 --> S2
+    Opt2 --> S2
+    Opt3 --> S2
+
+    style TrainingStages fill:#ffe0b2
+    style DataFlow fill:#c8e6c9
+    style Optimization fill:#b2dfdb
+        </div>
+
+        <div class="note">
+            <strong>Key Architecture Features:</strong>
+            <ul>
+                <li>Unified framework handling single-image, multi-image, and video inputs with single model</li>
+                <li>Efficient token management strategy balancing visual tokens across modalities</li>
+                <li>Frozen pre-trained vision encoder (SigLIP-SO400M) with trainable projector and language model</li>
+                <li>Simple linear projection for vision-language alignment</li>
+                <li>Qwen2-72B language model with 80 layers and 8192 hidden dimensions</li>
+            </ul>
+        </div>
+
+        <div class="legend">
+            <h3>Component Specifications</h3>
+            <ul>
+                <li><strong>Vision Encoder:</strong> SigLIP-SO400M (pre-trained, frozen during training)</li>
+                <li><strong>Input Resolution:</strong> 384x384 per patch, AnyResMax-9 strategy for high-res</li>
+                <li><strong>Token Limits:</strong>
+                    <ul>
+                        <li>Single Image: 729 tokens max per image</li>
+                        <li>Multi-Image: 12 images x 729 tokens = 8,748 tokens max</li>
+                        <li>Video: 32 frames x 196 tokens = 6,272 tokens max</li>
+                    </ul>
+                </li>
+                <li><strong>Projector:</strong> Linear layer mapping vision features to 8192-dim language space</li>
+                <li><strong>Language Model:</strong> Qwen2-72B
+                    <ul>
+                        <li>Layers: 80</li>
+                        <li>Hidden Dimension: 8192</li>
+                        <li>Attention Heads: 64</li>
+                        <li>Vocabulary: 151,936 tokens</li>
+                    </ul>
+                </li>
+                <li><strong>Training:</strong> Two-stage process (single-image pretraining + multi-modal joint training)</li>
+                <li><strong>Special Tokens:</strong> &lt;image&gt; marker (index: -200) for visual token insertion</li>
+            </ul>
+        </div>
+
+        <div class="legend">
+            <h3>Data Flow Explanation</h3>
+            <ol>
+                <li><strong>Visual Input Processing:</strong> Images/videos processed through modality-specific strategies (AnyRes for images, frame sampling for videos)</li>
+                <li><strong>Vision Encoding:</strong> SigLIP-SO400M extracts visual features from 384x384 patches</li>
+                <li><strong>Projection:</strong> Linear layer maps visual features to language model embedding space (8192-dim)</li>
+                <li><strong>Token Integration:</strong> Visual tokens inserted at &lt;image&gt; marker positions, interleaved with text tokens</li>
+                <li><strong>Language Processing:</strong> Qwen2-72B processes unified token sequence with cross-modal attention</li>
+                <li><strong>Generation:</strong> Auto-regressive text generation grounded in visual understanding</li>
+            </ol>
+        </div>
+
+        <div class="legend">
+            <h3>Training Configuration</h3>
+            <ul>
+                <li><strong>Stage 1:</strong> Single-image vision-language alignment with high-quality instruction data</li>
+                <li><strong>Stage 2:</strong> Joint training on mixed single-image, multi-image, and video data</li>
+                <li><strong>Optimizer:</strong> AdamW with cosine learning rate schedule</li>
+                <li><strong>Frozen Components:</strong> Vision encoder (SigLIP-SO400M pre-trained weights)</li>
+                <li><strong>Trainable Components:</strong> Linear projector and Qwen2-72B language model</li>
+                <li><strong>Batch Strategy:</strong> Mixed-modality batches with balanced token representation</li>
+                <li><strong>Efficiency:</strong> Mixed precision training with gradient accumulation</li>
+            </ul>
+        </div>
+
+        <div class="note">
+            <strong>Model Variants:</strong>
+            <ul>
+                <li>LLaVA-OneVision-0.5B (Qwen2-0.5B backbone)</li>
+                <li>LLaVA-OneVision-7B (Qwen2-7B backbone)</li>
+                <li>LLaVA-OneVision-72B (Qwen2-72B backbone) - flagship model analyzed here</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+    </script>
+</body>
+</html>

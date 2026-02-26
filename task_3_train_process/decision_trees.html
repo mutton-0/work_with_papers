@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>训练技术决策树</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 { color: #667eea; font-size: 2.5em; }
+        .section {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+        h2 { color: #667eea; border-bottom: 3px solid #667eea; padding-bottom: 10px; }
+        .mermaid { background: #f8f9fa; padding: 20px; border-radius: 10px; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>训练技术决策树</h1>
+            <div>大模型训练技术选择指南</div>
+        </div>
+
+        <div class="section">
+            <h2>1. 并行策略选择</h2>
+            <div class="mermaid">
+graph TD
+    Start[模型规模?] --> Q1{< 10B?}
+    Q1 -->|是| FSDP[<strong>FSDP/DDP</strong><br/>数据并行<br/>最简单高效]
+    Q1 -->|否| Q2{10-100B?}
+    Q2 -->|是| TPDP[<strong>TP + DP</strong><br/>TP=4-8, DP=剩余<br/>TP限制在单节点]
+    Q2 -->|否| Q3{> 100B?}
+    Q3 -->|是| ThreeD[<strong>3D并行</strong><br/>DP × TP × PP<br/>完整分布式方案]
+
+    style FSDP fill:#c8e6c9
+    style TPDP fill:#fff9c4
+    style ThreeD fill:#ffcdd2
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>2. 优化器选择</h2>
+            <div class="mermaid">
+graph TD
+    Start2[选择优化器] --> Q1{Batch size?}
+    Q1 -->|< 4K| AdamW[<strong>AdamW</strong><br/>标准选择<br/>最稳定]
+    Q1 -->|> 8K| LAMB[<strong>LAMB</strong><br/>大batch训练<br/>可用更高LR]
+    
+    Start2 --> Q2{内存受限?}
+    Q2 -->|是| Lion[<strong>Lion</strong><br/>省33%内存<br/>LR=AdamW/3]
+
+    style AdamW fill:#e3f2fd
+    style LAMB fill:#fff3e0
+    style Lion fill:#f3e5f5
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>3. 微调方法选择</h2>
+            <div class="mermaid">
+graph TD
+    Start3[开始微调] --> Q1{资源限制?}
+    Q1 -->|单卡24GB| QLoRA[<strong>QLoRA</strong><br/>4-bit + LoRA<br/>65B单卡训练]
+    Q1 -->|单卡40GB+| LoRA[<strong>LoRA r=16</strong><br/>标准选择<br/>性能95-100%]
+    Q1 -->|多卡充足| Q2{追求极致?}
+    Q2 -->|是| FullFT[<strong>Full FT</strong><br/>全参数微调]
+    Q2 -->|否| LoRA
+
+    style QLoRA fill:#c8e6c9
+    style LoRA fill:#ffe0b2
+    style FullFT fill:#ffcdd2
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>4. 问题诊断决策树</h2>
+            
+            <h3>4.1 Loss突然上升 (Spike)</h3>
+            <div class="mermaid">
+graph TD
+    Spike[Loss Spike] --> Check1{检查梯度范数}
+    Check1 -->|> 10x平均值| Grad[<strong>梯度爆炸</strong><br/>降低LR或加强裁剪]
+    Check1 -->|正常| Check2{检查学习率}
+    Check2 -->|过高| LR[<strong>降低LR</strong><br/>0.5x-0.8x]
+    Check2 -->|正常| Check3{检查数据}
+    Check3 -->|异常| Data[<strong>数据问题</strong><br/>跳过异常batch]
+
+    style Spike fill:#ffcdd2
+    style Grad fill:#fff3e0
+    style LR fill:#fff9c4
+    style Data fill:#e3f2fd
+            </div>
+
+            <h3>4.2 OOM (内存溢出)</h3>
+            <div class="mermaid">
+graph TD
+    OOM[Out of Memory] --> Q1{使用Flash Attention?}
+    Q1 -->|否| Flash[<strong>启用Flash Attention</strong><br/>2-4x内存节省]
+    Q1 -->|是| Q2{使用Checkpointing?}
+    Q2 -->|否| Ckpt[<strong>启用Gradient Checkpointing</strong><br/>60-80%内存节省]
+    Q2 -->|是| Q3{使用FSDP?}
+    Q3 -->|否| FSDP[<strong>启用FSDP</strong><br/>8-16x内存节省]
+    Q3 -->|是| Batch[<strong>减小Batch Size</strong><br/>增加梯度累积]
+
+    style OOM fill:#ffcdd2
+    style Flash fill:#c8e6c9
+    style Ckpt fill:#fff9c4
+    style FSDP fill:#e3f2fd
+    style Batch fill:#f3e5f5
+            </div>
+
+            <h3>4.3 训练速度慢</h3>
+            <div class="mermaid">
+graph TD
+    Slow[训练慢] --> Q1{检查GPU利用率}
+    Q1 -->|< 50%| IO[<strong>IO瓶颈</strong><br/>增加dataloader workers]
+    Q1 -->|> 80%| Q2{检查Flash Attention}
+    Q2 -->|未启用| FA[<strong>启用Flash Attention</strong><br/>2-4x加速]
+    Q2 -->|已启用| Q3{检查混合精度}
+    Q3 -->|FP32| BF16[<strong>切换到BF16</strong><br/>2x加速]
+    Q3 -->|BF16| Compile[<strong>torch.compile</strong><br/>10-30%加速]
+
+    style Slow fill:#fff3e0
+    style IO fill:#e3f2fd
+    style FA fill:#c8e6c9
+    style BF16 fill:#f3e5f5
+    style Compile fill:#fff9c4
+            </div>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    </script>
+</body>
+</html>

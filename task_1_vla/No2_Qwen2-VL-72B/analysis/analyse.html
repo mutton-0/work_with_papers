@@ -3,478 +3,354 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Qwen2-VL-72B Architecture Diagram</title>
+    <title>Qwen2-VL-72B 架构流程图</title>
     <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
     <style>
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            max-width: 1400px;
-            margin: 0 auto;
-            padding: 20px;
+            font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            margin: 20px;
             background-color: #f5f5f5;
         }
-        h1, h2 {
+        h1 {
             text-align: center;
             color: #333;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 16px;
+            margin-bottom: 30px;
+        }
+        .info-box {
+            background-color: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .info-box h2 {
+            color: #2c3e50;
+            font-size: 20px;
+            margin-top: 0;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        .info-box ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .info-box li {
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .info-box li:last-child {
+            border-bottom: none;
+        }
+        .info-box strong {
+            color: #2c3e50;
+            display: inline-block;
+            width: 180px;
+        }
+        .diagram-container {
+            background-color: #fff;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow-x: auto;
         }
         .mermaid {
-            background-color: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            margin: 20px 0;
+            text-align: center;
         }
-        .legend {
-            background-color: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            margin: 20px 0;
-        }
-        .legend h3 {
-            margin-top: 0;
-            color: #333;
-        }
-        .legend-item {
-            margin: 10px 0;
-            display: flex;
-            align-items: center;
-        }
-        .legend-color {
-            width: 30px;
-            height: 20px;
-            margin-right: 10px;
-            border: 1px solid #ccc;
+        .highlight {
+            background-color: #fff3cd;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #856404;
         }
     </style>
 </head>
 <body>
-    <h1>Qwen2-VL-72B: Architecture Overview</h1>
-
-    <div class="legend">
-        <h3>Architecture Components</h3>
-        <div class="legend-item">
-            <div class="legend-color" style="background-color: #e1f5ff;"></div>
-            <span><strong>Input Layer</strong>: Any Resolution Image/Video and Text</span>
-        </div>
-        <div class="legend-item">
-            <div class="legend-color" style="background-color: #d4edda;"></div>
-            <span><strong>Vision Encoder</strong>: ViT-675M with 2D-RoPE</span>
-        </div>
-        <div class="legend-item">
-            <div class="legend-color" style="background-color: #fff3cd;"></div>
-            <span><strong>Cross-Modal Connector</strong>: MLP with 2×2 Token Compression</span>
-        </div>
-        <div class="legend-item">
-            <div class="legend-color" style="background-color: #d1ecf1;"></div>
-            <span><strong>LLM</strong>: Qwen2-72B with M-RoPE</span>
-        </div>
-    </div>
-
-    <h2 style="margin-top: 40px;">Overall Architecture</h2>
-    <div class="mermaid">
-graph TB
-    subgraph Input["Input Layer: Dynamic Resolution"]
-        IMG["Image Input<br/>Any Resolution H×W×3<br/>Examples:<br/>224×224, 448×448<br/>896×896, 1920×1080"]
-        VID["Video Input<br/>20+ minutes<br/>2 fps sampling<br/>Max 16,384 tokens"]
-        TXT["Text Input<br/>Question/Instruction<br/>With M-RoPE"]
-    end
-
-    subgraph VisionEncoder["Vision Encoder: ViT-675M"]
-        PATCH["Patch Embedding<br/>Patch size: 14×14<br/>Depth-2 3D Conv for video"]
-        VIT["Vision Transformer<br/>675M parameters<br/>Based on DFN ViT"]
-        ROPE2D["2D-RoPE<br/>Position Encoding<br/>Supports any resolution<br/>θ_h for height<br/>θ_w for width"]
-        VFEAT["Visual Features<br/>F_V ∈ R^((H/14)×(W/14)×C)<br/>C = hidden_dim"]
-    end
-
-    subgraph Connector["Cross-Modal Connector: Token Compression"]
-        MLP_COMP["MLP Layer<br/>Project to LLM dim"]
-        COMPRESS["2×2 Pooling<br/>4× compression<br/>Adjacent patches → 1 token"]
-        COMP_OUT["Compressed Tokens<br/>F_C ∈ R^((H/28)×(W/28)×D)<br/>D = LLM hidden_dim"]
-        EXAMPLE["Example: 224×224<br/>(224/14)² = 256 patches<br/>After compression:<br/>256/4 = 64 tokens<br/>+special tokens = 66 tokens"]
-    end
-
-    subgraph LLM["Large Language Model: Qwen2-72B"]
-        MROPE["M-RoPE Embedding<br/>3D decomposition:<br/>Temporal + Height + Width"]
-
-        subgraph MROPEDetail["M-RoPE Position IDs"]
-            TEXT_POS["Text: (t, t, t)<br/>Same ID for all dims"]
-            IMG_POS["Image: (0, h, w)<br/>Temporal=0, Spatial varies"]
-            VID_POS["Video: (t, h, w)<br/>All three dims vary"]
-        end
-
-        CONCAT["Token Concatenation<br/>[Visual Tokens; Text Tokens]"]
-
-        TRANS_LAYERS["Transformer Layers<br/>72B parameters<br/>Based on Qwen2"]
-
-        ATTN["Self-Attention<br/>with M-RoPE"]
-        FFN["Feed-Forward<br/>Networks"]
-    end
-
-    subgraph Output["Output"]
-        RESPONSE["Generated Response<br/>Text, Function Calls,<br/>Agent Actions"]
-    end
-
-    IMG --> PATCH
-    VID --> PATCH
-    PATCH --> VIT
-    VIT --> ROPE2D
-    ROPE2D --> VFEAT
-
-    VFEAT --> MLP_COMP
-    MLP_COMP --> COMPRESS
-    COMPRESS --> COMP_OUT
-    COMPRESS -.->|"Compression Example"| EXAMPLE
-
-    COMP_OUT --> MROPE
-    TXT --> MROPE
-
-    MROPE --> TEXT_POS
-    MROPE --> IMG_POS
-    MROPE --> VID_POS
-
-    TEXT_POS --> CONCAT
-    IMG_POS --> CONCAT
-    VID_POS --> CONCAT
-
-    CONCAT --> TRANS_LAYERS
-    TRANS_LAYERS --> ATTN
-    ATTN --> FFN
-    FFN --> RESPONSE
-
-    style Input fill:#e1f5ff
-    style VisionEncoder fill:#d4edda
-    style Connector fill:#fff3cd
-    style LLM fill:#d1ecf1
-    style MROPEDetail fill:#ffe6cc
-    style Output fill:#e2e3e5
-    </div>
-
-    <h2 style="margin-top: 40px;">2D-RoPE: Dynamic Resolution Support</h2>
-    <div class="mermaid">
-graph TB
-    subgraph RoPE2D["2D Rotary Position Embedding"]
-        INPUT_RES["Input Image<br/>Any Resolution H×W"]
-
-        subgraph Traditional["Traditional: Fixed Position Encoding"]
-            FIXED_POS["Fixed Position IDs<br/>e.g., 0-255 for 16×16"]
-            RESIZE["Resize/Crop Required<br/>Loss of information"]
-            FIXED_OUT["Fixed Output<br/>Same token count"]
-            LIMIT["Limitation:<br/>Cannot handle<br/>arbitrary resolutions"]
-        end
-
-        subgraph RoPE2D_Method["Qwen2-VL: 2D-RoPE"]
-            CALC_POS["Calculate Patch Grid<br/>pH = H/14<br/>pW = W/14"]
-
-            HEIGHT_ROPE["Height Dimension<br/>θ_h = base^(-2i/d)<br/>for i in [0, d/2)"]
-            WIDTH_ROPE["Width Dimension<br/>θ_w = base^(-2j/d)<br/>for j in [d/2, d)"]
-
-            APPLY["Apply Rotation<br/>pos (h,w):<br/>features[0:d/2] with h*θ_h<br/>features[d/2:d] with w*θ_w"]
-
-            DYNAMIC_OUT["Dynamic Output<br/>Token count varies<br/>with resolution"]
-
-            BENEFIT["Benefits:<br/>✓ Any resolution<br/>✓ No resize needed<br/>✓ Better spatial info"]
-        end
-
-        EXAMPLES["Resolution Examples:<br/>224×224 → 256 patches → 64 tokens<br/>448×448 → 1024 patches → 256 tokens<br/>896×896 → 4096 patches → 1024 tokens<br/>1920×1080 → ~8400 patches → ~2100 tokens"]
-    end
-
-    INPUT_RES --> FIXED_POS
-    INPUT_RES --> CALC_POS
-
-    FIXED_POS --> RESIZE
-    RESIZE --> FIXED_OUT
-    FIXED_OUT --> LIMIT
-
-    CALC_POS --> HEIGHT_ROPE
-    CALC_POS --> WIDTH_ROPE
-    HEIGHT_ROPE --> APPLY
-    WIDTH_ROPE --> APPLY
-    APPLY --> DYNAMIC_OUT
-    DYNAMIC_OUT --> BENEFIT
-    BENEFIT --> EXAMPLES
-
-    style RoPE2D fill:#e2e3e5
-    style Traditional fill:#f8d7da
-    style RoPE2D_Method fill:#d4edda
-    </div>
-
-    <h2 style="margin-top: 40px;">M-RoPE: Multimodal Position Embedding</h2>
-    <div class="mermaid">
-graph TB
-    subgraph MROPE_Architecture["M-RoPE: 3D Position Decomposition"]
-
-        subgraph Decomposition["3D Position Components"]
-            TEMPORAL["Temporal Dimension<br/>dim[0:d/3]<br/>Captures time/sequence"]
-            HEIGHT["Height Dimension<br/>dim[d/3:2d/3]<br/>Captures vertical position"]
-            WIDTH["Width Dimension<br/>dim[2d/3:d]<br/>Captures horizontal position"]
-        end
-
-        subgraph TextMode["Text Modality"]
-            TEXT_INPUT["Text Token<br/>at position t"]
-            TEXT_ID["Position IDs:<br/>(t, t, t)<br/>All dims identical"]
-            TEXT_ROPE["Apply RoPE<br/>Equivalent to 1D-RoPE"]
-            TEXT_OUT["Text Embedding<br/>with position info"]
-        end
-
-        subgraph ImageMode["Image Modality"]
-            IMG_INPUT["Image Patch<br/>at position (h, w)"]
-            IMG_ID["Position IDs:<br/>(0, h, w)<br/>Temporal = 0<br/>Spatial varies"]
-            IMG_ROPE["Apply RoPE<br/>2D spatial encoding"]
-            IMG_OUT["Image Embedding<br/>with 2D position"]
-        end
-
-        subgraph VideoMode["Video Modality"]
-            VID_INPUT["Video Patch<br/>frame t, position (h, w)"]
-            VID_ID["Position IDs:<br/>(t, h, w)<br/>All three vary<br/>t increments per frame"]
-            VID_ROPE["Apply RoPE<br/>3D spatiotemporal encoding"]
-            VID_OUT["Video Embedding<br/>with 3D position"]
-        end
-
-        UNIFIED["Unified Framework<br/>Single mechanism for all modalities"]
-    end
-
-    TEMPORAL --> TEXT_ID
-    HEIGHT --> TEXT_ID
-    WIDTH --> TEXT_ID
-
-    TEMPORAL --> IMG_ID
-    HEIGHT --> IMG_ID
-    WIDTH --> IMG_ID
-
-    TEMPORAL --> VID_ID
-    HEIGHT --> VID_ID
-    WIDTH --> VID_ID
-
-    TEXT_INPUT --> TEXT_ID
-    TEXT_ID --> TEXT_ROPE
-    TEXT_ROPE --> TEXT_OUT
-
-    IMG_INPUT --> IMG_ID
-    IMG_ID --> IMG_ROPE
-    IMG_ROPE --> IMG_OUT
-
-    VID_INPUT --> VID_ID
-    VID_ID --> VID_ROPE
-    VID_ROPE --> VID_OUT
-
-    TEXT_OUT --> UNIFIED
-    IMG_OUT --> UNIFIED
-    VID_OUT --> UNIFIED
-
-    style MROPE_Architecture fill:#e2e3e5
-    style Decomposition fill:#fff3cd
-    style TextMode fill:#d1ecf1
-    style ImageMode fill:#d4edda
-    style VideoMode fill:#ffe6cc
-    </div>
-
-    <h2 style="margin-top: 40px;">Video Processing Pipeline</h2>
-    <div class="mermaid">
-graph LR
-    subgraph VideoProcessing["Video Understanding Pipeline"]
-        VIDEO_IN["Video Input<br/>Duration: L seconds<br/>Resolution: H×W"]
-
-        SAMPLE["Frame Sampling<br/>Rate: 2 fps<br/>Total frames: L×2"]
-
-        subgraph FrameProcessing["Per-Frame Processing"]
-            FRAME["Frame t<br/>H×W×3"]
-            PATCH_F["Patch Extraction<br/>(H/14)×(W/14) patches"]
-            VIT_F["ViT Encoding<br/>with 2D-RoPE<br/>pos = (h, w)"]
-            FEAT_F["Features per frame<br/>~(H/14)×(W/14)/4 tokens"]
-        end
-
-        TOKEN_COUNT["Token Budget Check<br/>Max: 16,384 tokens<br/>Current = frames × tokens/frame"]
-
-        ADJUST["Dynamic Adjustment<br/>If exceeds budget:<br/>Option 1: Lower resolution<br/>Option 2: Reduce frame count"]
-
-        TEMPORAL["Add Temporal Info<br/>M-RoPE with (t, h, w)<br/>t = frame index"]
-
-        SEQUENCE["Video Token Sequence<br/>[F1_tokens; F2_tokens; ...; Fn_tokens]"]
-
-        LLM_VIDEO["LLM Processing<br/>Qwen2-72B with M-RoPE<br/>Understands spatiotemporal relations"]
-
-        VIDEO_OUT["Video Understanding<br/>Temporal reasoning<br/>Event detection<br/>Object tracking"]
-    end
-
-    VIDEO_IN --> SAMPLE
-    SAMPLE --> FRAME
-    FRAME --> PATCH_F
-    PATCH_F --> VIT_F
-    VIT_F --> FEAT_F
-    FEAT_F --> TOKEN_COUNT
-
-    TOKEN_COUNT -->|"Within budget"| TEMPORAL
-    TOKEN_COUNT -->|"Exceeds budget"| ADJUST
-    ADJUST --> TEMPORAL
-
-    TEMPORAL --> SEQUENCE
-    SEQUENCE --> LLM_VIDEO
-    LLM_VIDEO --> VIDEO_OUT
-
-    style VideoProcessing fill:#e2e3e5
-    style FrameProcessing fill:#d4edda
-    style TOKEN_COUNT fill:#fff3cd
-    style ADJUST fill:#f8d7da
-    </div>
-
-    <h2 style="margin-top: 40px;">Training Pipeline</h2>
-    <div class="mermaid">
-graph TB
-    subgraph Training["Three-Stage Training Strategy"]
-
-        subgraph Stage1["Stage 1: Vision Encoder Training"]
-            S1_DATA["Data: ~600B tokens<br/>Image-text pairs<br/>OCR datasets<br/>Classification data"]
-            S1_FREEZE["Freeze: LLM<br/>Train: ViT only"]
-            S1_INIT["Initialize:<br/>LLM ← Qwen2<br/>ViT ← DFN + RoPE-2D"]
-            S1_TASK["Tasks:<br/>Image-text matching<br/>OCR recognition<br/>Visual understanding"]
-            S1_OUT["Output:<br/>Trained ViT-675M<br/>with 2D-RoPE"]
-        end
-
-        subgraph Stage2["Stage 2: Joint Training"]
-            S2_DATA["Data: ~800B tokens<br/>Total: 1.4T tokens<br/>Mixed modalities<br/>VQA, documents, videos"]
-            S2_UNFREEZE["Unfreeze: All parameters<br/>Train: ViT + LLM"]
-            S2_SUPER["Supervision:<br/>Only on text tokens<br/>Vision provides context"]
-            S2_MIX["Data Mix:<br/>Image-text articles<br/>Video dialogues<br/>Knowledge bases"]
-            S2_OUT["Output:<br/>Unified multimodal model<br/>with M-RoPE"]
-        end
-
-        subgraph Stage3["Stage 3: Instruction Fine-Tuning"]
-            S3_DATA["Data:<br/>Instruction-following<br/>ChatML format<br/>High-quality QA"]
-            S3_FREEZE2["Freeze: ViT<br/>Fine-tune: LLM only"]
-            S3_TASK2["Tasks:<br/>Image QA<br/>Document parsing<br/>Video understanding<br/>Agent interactions"]
-            S3_OUT["Output:<br/>Qwen2-VL-72B<br/>Production-ready"]
-        end
-
-        INFRA["Training Infrastructure:<br/>Alibaba Cloud PAI-Lingjun<br/>3D Parallelism (Data+Tensor+Pipeline)<br/>DeepSpeed Zero-1<br/>Flash-Attention<br/>PyTorch 2.1.2 + CUDA 11.8"]
-    end
-
-    S1_DATA --> S1_FREEZE
-    S1_FREEZE --> S1_INIT
-    S1_INIT --> S1_TASK
-    S1_TASK --> S1_OUT
-
-    S1_OUT --> S2_DATA
-    S2_DATA --> S2_UNFREEZE
-    S2_UNFREEZE --> S2_SUPER
-    S2_SUPER --> S2_MIX
-    S2_MIX --> S2_OUT
-
-    S2_OUT --> S3_DATA
-    S3_DATA --> S3_FREEZE2
-    S3_FREEZE2 --> S3_TASK2
-    S3_TASK2 --> S3_OUT
-
-    S3_OUT --> INFRA
-
-    style Training fill:#e2e3e5
-    style Stage1 fill:#d4edda
-    style Stage2 fill:#fff3cd
-    style Stage3 fill:#d1ecf1
-    style INFRA fill:#f8d7da
-    </div>
-
-    <div class="legend">
-        <h3>Key Parameters and Dimensions</h3>
+    <h1>Qwen2-VL-72B 模型架构流程图</h1>
+    <div class="subtitle">Naive Dynamic Resolution + M-RoPE 实现任意分辨率多模态理解</div>
+
+    <div class="info-box">
+        <h2>模型基本信息</h2>
         <ul>
-            <li><strong>Model Variants</strong>:
-                <ul>
-                    <li>Qwen2-VL-2B: 1.5B LLM + 675M ViT = 2.2B total</li>
-                    <li>Qwen2-VL-7B: 7B LLM + 675M ViT = 7.7B total</li>
-                    <li>Qwen2-VL-72B: 72B LLM + 675M ViT = 72.7B total</li>
-                </ul>
-            </li>
-            <li><strong>Vision Encoder (ViT-675M)</strong>:
-                <ul>
-                    <li>Patch size: 14×14</li>
-                    <li>Position encoding: 2D-RoPE</li>
-                    <li>Video support: Depth-2 3D convolution</li>
-                    <li>Base model: DFN ViT with modifications</li>
-                </ul>
-            </li>
-            <li><strong>Cross-Modal Connector</strong>:
-                <ul>
-                    <li>Architecture: Simple MLP</li>
-                    <li>Compression: 2×2 pooling (4× reduction)</li>
-                    <li>Example: 256 patches → 64 tokens</li>
-                </ul>
-            </li>
-            <li><strong>M-RoPE Decomposition</strong>:
-                <ul>
-                    <li>Dimension split: d/3 (temporal) + d/3 (height) + d/3 (width)</li>
-                    <li>Text IDs: (t, t, t) - uniform across dims</li>
-                    <li>Image IDs: (0, h, w) - spatial only</li>
-                    <li>Video IDs: (t, h, w) - full 3D</li>
-                </ul>
-            </li>
-            <li><strong>Dynamic Resolution Examples</strong>:
-                <ul>
-                    <li>224×224: 16×16 = 256 patches → 64 tokens</li>
-                    <li>448×448: 32×32 = 1024 patches → 256 tokens</li>
-                    <li>896×896: 64×64 = 4096 patches → 1024 tokens</li>
-                    <li>1920×1080: 137×77 ≈ 10549 patches → 2637 tokens</li>
-                </ul>
-            </li>
-            <li><strong>Video Processing</strong>:
-                <ul>
-                    <li>Sampling rate: 2 fps</li>
-                    <li>Max tokens: 16,384 per video</li>
-                    <li>Max duration: 20+ minutes (with dynamic resolution)</li>
-                    <li>Frame treatment: Images as 2 identical frames</li>
-                </ul>
-            </li>
-            <li><strong>Training Data</strong>:
-                <ul>
-                    <li>Stage 1: ~600B tokens (vision encoder)</li>
-                    <li>Stage 2: ~800B tokens (joint training)</li>
-                    <li>Total pretraining: 1.4 trillion tokens</li>
-                    <li>Knowledge cutoff: June 2023</li>
-                </ul>
-            </li>
+            <li><strong>模型名称:</strong> Qwen2-VL-72B</li>
+            <li><strong>总参数量:</strong> 72.675B (约73B)</li>
+            <li><strong>Vision Encoder:</strong> ViT (675M参数)</li>
+            <li><strong>Language Model:</strong> Qwen2-72B (72B参数)</li>
+            <li><strong>核心创新:</strong> Naive Dynamic Resolution + M-RoPE (多模态旋转位置编码)</li>
+            <li><strong>支持输入:</strong> 任意分辨率图像、长视频(20分钟+)、多语言文本</li>
         </ul>
     </div>
 
-    <div class="legend">
-        <h3>Performance Highlights</h3>
+    <div class="info-box">
+        <h2>关键技术特性</h2>
         <ul>
-            <li><strong>Document Understanding</strong>: DocVQA 96.5% (SOTA, beats GPT-4o's 92.8%)</li>
-            <li><strong>OCR Performance</strong>: OCRBench 877 points (beats GPT-4o's 736)</li>
-            <li><strong>Chart Understanding</strong>: ChartQA 88.3% (SOTA)</li>
-            <li><strong>Mathematical Reasoning</strong>: MathVista 70.5% (SOTA)</li>
-            <li><strong>Real-World QA</strong>: RealWorldQA 77.8% (SOTA)</li>
-            <li><strong>General Benchmarks</strong>:
-                <ul>
-                    <li>MMBench-EN: 86.5%</li>
-                    <li>MMStar: 68.3%</li>
-                    <li>TextVQA: 85.5%</li>
-                    <li>InfoVQA: 84.5%</li>
-                </ul>
-            </li>
-            <li><strong>Multilingual OCR</strong>:
-                <ul>
-                    <li>Korean: 94.5% (+6.7% vs GPT-4o)</li>
-                    <li>Japanese: 93.4% (+5.1%)</li>
-                    <li>Italian: 89.8% (+15.7%)</li>
-                    <li>French: 94.1% (+4.4%)</li>
-                </ul>
-            </li>
-            <li><strong>Key Strengths</strong>:
-                <ul>
-                    <li>Best-in-class document and OCR understanding</li>
-                    <li>Excellent multilingual support</li>
-                    <li>Unified image and video processing</li>
-                    <li>Open-weight model (publicly available)</li>
-                    <li>Efficient dynamic resolution handling</li>
-                </ul>
-            </li>
-            <li><strong>Deployment</strong>:
-                <ul>
-                    <li>72B model: Requires A100 80GB × 4+</li>
-                    <li>7B model: Single A100 40GB or RTX 4090 24GB</li>
-                    <li>2B model: RTX 3090 24GB</li>
-                    <li>Supports INT8/INT4 quantization</li>
-                </ul>
-            </li>
+            <li><strong>动态分辨率:</strong> 支持64-3136像素范围，自动调整视觉tokens数量</li>
+            <li><strong>M-RoPE位置编码:</strong> 分解为时间、高度、宽度三维，统一建模文本/图像/视频</li>
+            <li><strong>视频理解:</strong> 采样2帧/秒，训练最长16K tokens，推理外推至80K tokens</li>
+            <li><strong>多语言OCR:</strong> 支持英语、中文、日语、韩语、阿拉伯语、越南语等</li>
+            <li><strong>Agent能力:</strong> Function Calling、UI操作、机器人控制、视觉导航</li>
+        </ul>
+    </div>
+
+    <div class="info-box">
+        <h2>性能指标 (部分基准)</h2>
+        <ul>
+            <li><strong>DocVQA:</strong> 96.5 (文档理解)</li>
+            <li><strong>MathVista:</strong> 70.5 (数学推理，超越GPT-4o的63.8)</li>
+            <li><strong>MMBench-V1.1:</strong> 86.5 (多模态理解)</li>
+            <li><strong>EgoSchema:</strong> 70.7 (长视频理解，超越GPT-4o的63.2)</li>
+            <li><strong>韩语OCR:</strong> 94.5 (GPT-4o: 87.8)</li>
+            <li><strong>AITW Type Match:</strong> 89.6% (UI操作，GPT-4o: 70.0%)</li>
+        </ul>
+    </div>
+
+    <div class="diagram-container">
+        <h2 style="text-align: center; color: #2c3e50; margin-bottom: 20px;">完整架构流程</h2>
+        <div class="mermaid">
+graph TB
+    subgraph 输入层["<b>输入层 (Input Layer)</b>"]
+        A1["图像输入<br/>分辨率: H×W×3<br/>范围: 64-3136 pixels"]
+        A2["视频输入<br/>帧数: T帧<br/>采样: 2帧/秒"]
+        A3["文本输入<br/>序列长度: L<br/>词表: 151,643"]
+    end
+
+    subgraph 视觉编码器["<b>Vision Encoder (ViT-675M)</b>"]
+        B1["Patch Embedding<br/>patch_size=14×14<br/>输入: H×W×3"]
+        B2["移除绝对位置编码<br/>引入2D-RoPE"]
+        B3["Transformer Layers<br/>ViT-Large架构<br/>参数: 675M"]
+        B4["视觉特征输出<br/>tokens数: (H/14)×(W/14)"]
+        B5["MLP压缩层<br/>256 tokens → 66 tokens<br/>减少计算开销"]
+    end
+
+    subgraph 位置编码["<b>M-RoPE (多模态位置编码)</b>"]
+        C1["时间维度 (t)<br/>文本: 递增序列<br/>图像: 固定ID<br/>视频: 帧序号"]
+        C2["高度维度 (h)<br/>文本: 全0<br/>图像/视频: patch行位置"]
+        C3["宽度维度 (w)<br/>文本: 全0<br/>图像/视频: patch列位置"]
+        C4["M-RoPE融合<br/>RoPE(q,k,t,h,w)"]
+    end
+
+    subgraph 多模态融合["<b>多模态融合 (Fusion)</b>"]
+        D1["特殊tokens<br/>&lt;|vision_start|&gt;<br/>&lt;|vision_end|&gt;"]
+        D2["视觉tokens<br/>66个/图像<br/>T×66个/视频"]
+        D3["文本tokens<br/>词嵌入向量<br/>维度: D"]
+        D4["序列拼接<br/>统一输入序列<br/>最长: 16K tokens (训练)<br/>80K tokens (推理)"]
+    end
+
+    subgraph 语言模型["<b>Language Model (Qwen2-72B)</b>"]
+        E1["Transformer Decoder<br/>层数: 80层<br/>隐藏维度: D=8192"]
+        E2["自注意力机制<br/>注意力头数: 64<br/>中间层: 32768维"]
+        E3["跨模态交互<br/>视觉-文本信息融合<br/>统一表征空间"]
+        E4["输出层<br/>词表投影<br/>Next-token prediction"]
+    end
+
+    subgraph 输出层["<b>输出层 (Output Layer)</b>"]
+        F1["文本生成<br/>自回归解码<br/>ChatML格式"]
+        F2["Agent动作<br/>Function Calling<br/>UI操作指令"]
+        F3["多轮对话<br/>上下文管理<br/>多模态交互"]
+    end
+
+    A1 --> B1
+    A2 --> B1
+    B1 --> B2
+    B2 --> B3
+    B3 --> B4
+    B4 --> B5
+    B5 --> D1
+    D1 --> D2
+    A3 --> D3
+    D2 --> D4
+    D3 --> D4
+
+    C1 --> C4
+    C2 --> C4
+    C3 --> C4
+    C4 --> D4
+
+    D4 --> E1
+    E1 --> E2
+    E2 --> E3
+    E3 --> E4
+
+    E4 --> F1
+    E4 --> F2
+    E4 --> F3
+
+    style 输入层 fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    style 视觉编码器 fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    style 位置编码 fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    style 多模态融合 fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    style 语言模型 fill:#fce4ec,stroke:#c2185b,stroke-width:2px
+    style 输出层 fill:#e0f2f1,stroke:#00796b,stroke-width:2px
+
+    style A1 fill:#bbdefb,stroke:#1976d2,stroke-width:2px
+    style A2 fill:#bbdefb,stroke:#1976d2,stroke-width:2px
+    style A3 fill:#bbdefb,stroke:#1976d2,stroke-width:2px
+
+    style B5 fill:#ffcc80,stroke:#f57c00,stroke-width:2px
+    style C4 fill:#ce93d8,stroke:#7b1fa2,stroke-width:2px
+    style D4 fill:#a5d6a7,stroke:#388e3c,stroke-width:2px
+    style E3 fill:#f48fb1,stroke:#c2185b,stroke-width:2px
+
+    style F1 fill:#80cbc4,stroke:#00796b,stroke-width:2px
+    style F2 fill:#80cbc4,stroke:#00796b,stroke-width:2px
+    style F3 fill:#80cbc4,stroke:#00796b,stroke-width:2px
+        </div>
+    </div>
+
+    <div class="diagram-container" style="margin-top: 30px;">
+        <h2 style="text-align: center; color: #2c3e50; margin-bottom: 20px;">Naive Dynamic Resolution 机制详解</h2>
+        <div class="mermaid">
+graph LR
+    subgraph 传统固定分辨率["<b>传统方法 (固定分辨率)</b>"]
+        T1["任意输入图像<br/>H×W"]
+        T2["强制Resize<br/>224×224"]
+        T3["信息损失<br/>宽高比变形"]
+        T4["固定tokens数<br/>256个"]
+    end
+
+    subgraph 动态分辨率["<b>Qwen2-VL (动态分辨率)</b>"]
+        D1["任意输入图像<br/>H×W"]
+        D2["保持宽高比<br/>动态调整"]
+        D3["动态tokens数<br/>(H/14)×(W/14)"]
+        D4["MLP压缩<br/>自适应数量"]
+        D5["高效表征<br/>平均1924 tokens"]
+    end
+
+    T1 --> T2
+    T2 --> T3
+    T3 --> T4
+
+    D1 --> D2
+    D2 --> D3
+    D3 --> D4
+    D4 --> D5
+
+    style 传统固定分辨率 fill:#ffebee,stroke:#c62828,stroke-width:2px
+    style 动态分辨率 fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px
+
+    style T3 fill:#ef5350,stroke:#c62828,stroke-width:2px,color:#fff
+    style D5 fill:#66bb6a,stroke:#2e7d32,stroke-width:2px,color:#fff
+        </div>
+    </div>
+
+    <div class="diagram-container" style="margin-top: 30px;">
+        <h2 style="text-align: center; color: #2c3e50; margin-bottom: 20px;">M-RoPE 位置编码对比</h2>
+        <div class="mermaid">
+graph TB
+    subgraph 文本位置编码["<b>文本tokens位置</b>"]
+        TXT1["时间维度 (t)<br/>0, 1, 2, 3, ..."]
+        TXT2["高度维度 (h)<br/>0, 0, 0, 0, ..."]
+        TXT3["宽度维度 (w)<br/>0, 0, 0, 0, ..."]
+    end
+
+    subgraph 图像位置编码["<b>图像tokens位置</b>"]
+        IMG1["时间维度 (t)<br/>固定ID (如0)"]
+        IMG2["高度维度 (h)<br/>0, 0, ..., 1, 1, ..., H/14-1"]
+        IMG3["宽度维度 (w)<br/>0, 1, ..., W/14-1 (循环)"]
+    end
+
+    subgraph 视频位置编码["<b>视频tokens位置</b>"]
+        VID1["时间维度 (t)<br/>帧1:0, 帧2:1, 帧3:2, ..."]
+        VID2["高度维度 (h)<br/>每帧: 0~H/14-1"]
+        VID3["宽度维度 (w)<br/>每帧: 0~W/14-1"]
+    end
+
+    MROPE["<b>M-RoPE融合</b><br/>RoPE(q,k,t,h,w)<br/>统一表征"]
+
+    TXT1 --> MROPE
+    TXT2 --> MROPE
+    TXT3 --> MROPE
+
+    IMG1 --> MROPE
+    IMG2 --> MROPE
+    IMG3 --> MROPE
+
+    VID1 --> MROPE
+    VID2 --> MROPE
+    VID3 --> MROPE
+
+    style 文本位置编码 fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    style 图像位置编码 fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    style 视频位置编码 fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    style MROPE fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#1b5e20
+        </div>
+    </div>
+
+    <div class="diagram-container" style="margin-top: 30px;">
+        <h2 style="text-align: center; color: #2c3e50; margin-bottom: 20px;">三阶段训练流程</h2>
+        <div class="mermaid">
+graph LR
+    subgraph 第一阶段["<b>阶段1: 预训练</b>"]
+        S1_1["数据量<br/>600B tokens"]
+        S1_2["数据类型<br/>图文对、OCR<br/>分类任务"]
+        S1_3["学习率<br/>1×10⁻⁴<br/>Cosine decay"]
+        S1_4["初始化<br/>ViT: DFN预训练<br/>LLM: Qwen2"]
+    end
+
+    subgraph 第二阶段["<b>阶段2: 扩展预训练</b>"]
+        S2_1["数据量<br/>800B tokens"]
+        S2_2["数据类型<br/>多模态混合<br/>VQA、视频"]
+        S2_3["学习率<br/>5×10⁻⁵<br/>Cosine decay"]
+        S2_4["训练策略<br/>解冻所有参数<br/>视频采样2帧/秒"]
+    end
+
+    subgraph 第三阶段["<b>阶段3: 指令微调</b>"]
+        S3_1["数据格式<br/>ChatML"]
+        S3_2["数据类型<br/>多轮对话<br/>Agent任务"]
+        S3_3["学习率<br/>1×10⁻⁵<br/>Constant"]
+        S3_4["训练轮数<br/>3-5 epochs<br/>对齐人类指令"]
+    end
+
+    OUTPUT["<b>最终模型</b><br/>Qwen2-VL-72B<br/>73B参数"]
+
+    S1_1 --> S1_2
+    S1_2 --> S1_3
+    S1_3 --> S1_4
+    S1_4 --> S2_1
+
+    S2_1 --> S2_2
+    S2_2 --> S2_3
+    S2_3 --> S2_4
+    S2_4 --> S3_1
+
+    S3_1 --> S3_2
+    S3_2 --> S3_3
+    S3_3 --> S3_4
+    S3_4 --> OUTPUT
+
+    style 第一阶段 fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    style 第二阶段 fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    style 第三阶段 fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    style OUTPUT fill:#c8e6c9,stroke:#2e7d32,stroke-width:3px,color:#1b5e20
+        </div>
+    </div>
+
+    <div class="info-box" style="margin-top: 30px;">
+        <h2>架构关键优势</h2>
+        <ul>
+            <li><strong>灵活性:</strong> 动态分辨率支持任意尺寸图像，无需预处理变形</li>
+            <li><strong>效率:</strong> MLP压缩层将256个tokens压缩至66个，减少80%计算量</li>
+            <li><strong>泛化性:</strong> M-RoPE统一位置编码，支持文本、图像、视频多模态</li>
+            <li><strong>扩展性:</strong> 推理时支持80K tokens外推，处理超长视频</li>
+            <li><strong>可用性:</strong> ChatML格式指令微调，支持多轮对话和Agent任务</li>
+        </ul>
+    </div>
+
+    <div class="info-box">
+        <h2>技术亮点总结</h2>
+        <ul>
+            <li><span class="highlight">Naive Dynamic Resolution</span>: 突破固定分辨率限制，平衡效率与性能</li>
+            <li><span class="highlight">M-RoPE</span>: 三维位置编码 (时间+高度+宽度)，统一多模态表征</li>
+            <li><span class="highlight">长视频理解</span>: 训练16K tokens，推理外推至80K，支持20分钟+视频</li>
+            <li><span class="highlight">多语言OCR</span>: 在韩语、日语、意大利语等语言上超越GPT-4o</li>
+            <li><span class="highlight">Agent能力</span>: Function Calling 93.1%准确率，UI操作89.6%准确率</li>
+            <li><span class="highlight">开源生态</span>: 开源2B/7B/72B三个版本，推动社区发展</li>
         </ul>
     </div>
 
@@ -482,6 +358,10 @@ graph TB
         mermaid.initialize({
             startOnLoad: true,
             theme: 'default',
+            themeVariables: {
+                fontSize: '14px',
+                fontFamily: 'PingFang SC, Microsoft YaHei, Arial, sans-serif'
+            },
             flowchart: {
                 useMaxWidth: true,
                 htmlLabels: true,

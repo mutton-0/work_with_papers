@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Architecture Flowchart</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .mermaid {
+            text-align: center;
+            background-color: #fafafa;
+            padding: 20px;
+            border-radius: 5px;
+        }
+        .legend {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f9f9f9;
+            border-left: 4px solid #4CAF50;
+        }
+        .legend h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .legend ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .legend li {
+            margin: 8px 0;
+            padding: 5px 0;
+        }
+        .legend strong {
+            color: #4CAF50;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Gemini Multimodal Architecture</h1>
+        <p class="subtitle">Vision-Language-Action Model for Native Multimodal Understanding</p>
+
+        <div class="mermaid">
+graph TB
+    subgraph Input["Multimodal Input Processing"]
+        I1["Text Input<br/>(Tokenized Sequences)"]
+        I2["Image Input<br/>(3264x2448 pixels)<br/>Flexible aspect ratios"]
+        I3["Video Input<br/>(1 FPS frame extraction)<br/>Audio track included"]
+        I4["Audio Input<br/>(16kHz sampling)<br/>USM encodings"]
+    end
+
+    subgraph Encoding["Modality-Specific Encoders"]
+        E1["Text Tokenizer<br/>(SentencePiece)<br/>Vocabulary: ~256K tokens"]
+        E2["Vision Encoder<br/>(Learned Embeddings)<br/>Output: Visual tokens"]
+        E3["Video Encoder<br/>(Frame + Audio)<br/>Temporal alignment"]
+        E4["Audio Encoder<br/>(USM-based)<br/>Output: Audio tokens"]
+    end
+
+    subgraph Fusion["Unified Token Sequence"]
+        F1["Interleaved Token Stream<br/>Text + Vision + Audio<br/>Temporal ordering preserved"]
+        F2["Positional Encoding<br/>(Learned embeddings)<br/>Modality-aware positions"]
+    end
+
+    subgraph Transformer["Transformer Decoder Blocks"]
+        T1["Multi-Query Attention<br/>(Cross-modal attention)<br/>All modalities unified"]
+        T2["Feed-Forward Network<br/>(Layer Norm + MLP)<br/>Non-linear transformations"]
+        T3["Residual Connections<br/>+ Layer Normalization"]
+        T4["Repeat N Layers<br/>(N varies by model size)"]
+    end
+
+    subgraph Context["Long Context Processing"]
+        C1["Context Window<br/>(Up to 32K tokens)<br/>Cross-modal context"]
+    end
+
+    subgraph Output["Output Generation"]
+        O1["Next Token Prediction<br/>(Unified vocabulary)<br/>Autoregressive generation"]
+        O2["Text Generation<br/>(Language responses)"]
+        O3["Multimodal Understanding<br/>(VQA, Reasoning, Analysis)"]
+    end
+
+    subgraph Models["Model Variants"]
+        M1["Gemini Ultra<br/>(100B+ parameters)<br/>Most capable"]
+        M2["Gemini Pro<br/>(30-50B parameters)<br/>Balanced performance"]
+        M3["Gemini Nano-1<br/>(1.8B parameters)<br/>On-device"]
+        M4["Gemini Nano-2<br/>(3.25B parameters)<br/>On-device enhanced"]
+    end
+
+    I1 --> E1
+    I2 --> E2
+    I3 --> E3
+    I4 --> E4
+
+    E1 --> F1
+    E2 --> F1
+    E3 --> F1
+    E4 --> F1
+
+    F1 --> F2
+    F2 --> T1
+    T1 --> T2
+    T2 --> T3
+    T3 --> T4
+    T4 --> C1
+    C1 --> O1
+
+    O1 --> O2
+    O1 --> O3
+
+    T4 -.->|Architecture scales<br/>across variants| M1
+    T4 -.->|Same architecture<br/>different sizes| M2
+    T4 -.->|Compressed for<br/>on-device use| M3
+    T4 -.->|Compressed for<br/>on-device use| M4
+
+    style Input fill:#e3f2fd
+    style Encoding fill:#fff3e0
+    style Fusion fill:#f3e5f5
+    style Transformer fill:#c8e6c9
+    style Context fill:#ffecb3
+    style Output fill:#ffccbc
+    style Models fill:#e1bee7
+
+    classDef inputNode fill:#2196F3,stroke:#1976D2,stroke-width:2px,color:#fff
+    classDef encoderNode fill:#FF9800,stroke:#F57C00,stroke-width:2px,color:#fff
+    classDef fusionNode fill:#9C27B0,stroke:#7B1FA2,stroke-width:2px,color:#fff
+    classDef transformerNode fill:#4CAF50,stroke:#388E3C,stroke-width:2px,color:#fff
+    classDef outputNode fill:#FF5722,stroke:#E64A19,stroke-width:2px,color:#fff
+    classDef modelNode fill:#BA68C8,stroke:#8E24AA,stroke-width:2px,color:#fff
+
+    class I1,I2,I3,I4 inputNode
+    class E1,E2,E3,E4 encoderNode
+    class F1,F2 fusionNode
+    class T1,T2,T3,T4,C1 transformerNode
+    class O1,O2,O3 outputNode
+    class M1,M2,M3,M4 modelNode
+        </div>
+
+        <div class="legend">
+            <h3>Architecture Key Features</h3>
+            <ul>
+                <li><strong>Native Multimodal Processing:</strong> Unlike models with separate encoders, Gemini processes all modalities (text, image, video, audio) through a unified transformer decoder architecture.</li>
+                <li><strong>Vision Encoder:</strong> Processes images at high resolution (3264x2448 pixels) with flexible aspect ratio handling. Converts visual information into discrete tokens that integrate seamlessly with text tokens.</li>
+                <li><strong>Audio Processing:</strong> Uses Universal Speech Model (USM) encodings at 16kHz for direct audio understanding without requiring ASR transcription as intermediate step.</li>
+                <li><strong>Temporal Alignment:</strong> Video frames extracted at 1 FPS and audio tracks are temporally aligned in the token sequence, preserving temporal relationships across modalities.</li>
+                <li><strong>Unified Token Stream:</strong> All modalities are represented as tokens in a single sequence, enabling natural cross-modal attention without explicit fusion layers.</li>
+                <li><strong>Multi-Query Attention:</strong> Efficient attention mechanism that allows the model to attend to all tokens regardless of their modality, enabling flexible multimodal reasoning.</li>
+                <li><strong>Long Context Support:</strong> Supports up to 32,768 tokens of context, enabling processing of lengthy documents, multiple images, and extended video segments.</li>
+                <li><strong>Scalable Architecture:</strong> Same core architecture scales from 1.8B parameters (Nano-1) to 100B+ parameters (Ultra), with optimizations for different deployment scenarios.</li>
+                <li><strong>Model Variants:</strong>
+                    <ul>
+                        <li><strong>Gemini Ultra:</strong> Most capable variant for complex tasks requiring maximum reasoning capability (estimated 100B+ parameters)</li>
+                        <li><strong>Gemini Pro:</strong> Balanced model for production deployment across diverse tasks (estimated 30-50B parameters)</li>
+                        <li><strong>Gemini Nano:</strong> Efficient on-device models (1.8B and 3.25B parameters) for resource-constrained environments</li>
+                    </ul>
+                </li>
+                <li><strong>Training Strategy:</strong> Multi-stage training including pre-training on diverse multimodal data, instruction tuning, and RLHF for alignment with human preferences.</li>
+                <li><strong>Optimization:</strong> AdamW optimizer with cosine learning rate decay, mixed precision training (bfloat16), trained on TPUv4 infrastructure with data and model parallelism.</li>
+                <li><strong>Performance:</strong> Achieves state-of-the-art on 30 out of 32 benchmarks, including first model to exceed human expert performance on MMMU (59.4% vs 55.6%).</li>
+            </ul>
+        </div>
+
+        <div class="legend">
+            <h3>Training Configuration Summary</h3>
+            <ul>
+                <li><strong>Optimizer:</strong> AdamW (beta1=0.9, beta2=0.95, weight_decay=0.1, gradient_clip=1.0)</li>
+                <li><strong>Learning Rate:</strong> Cosine decay with warmup (1K-10K steps), minimum LR = 10% of peak LR</li>
+                <li><strong>Batch Size:</strong> Gradually increased to 4M-16M tokens depending on model size</li>
+                <li><strong>Precision:</strong> Mixed precision (bfloat16) with critical layers in float32</li>
+                <li><strong>Infrastructure:</strong> TPUv4 accelerators with data and model parallelism</li>
+                <li><strong>Training Stages:</strong> Pre-training → Fine-tuning → Instruction Tuning → RLHF</li>
+                <li><strong>Context Length:</strong> Gradual increase from 4K to 32K tokens during training</li>
+            </ul>
+        </div>
+
+        <div class="legend">
+            <h3>Key Performance Metrics</h3>
+            <ul>
+                <li><strong>Text Understanding:</strong> MMLU 90.0% (Ultra), GSM8K 94.4% (Ultra), HumanEval 74.4% (Ultra)</li>
+                <li><strong>Multimodal Understanding:</strong> MMMU 59.4% (Ultra - exceeds human expert 55.6%), VQAv2 77.8% (Ultra), DocVQA 90.9% (Ultra)</li>
+                <li><strong>Video Understanding:</strong> VATEX 62.7 CIDEr (Pro), Perception Test 54.7% (Pro), ActivityNet-QA 51.9% (Pro)</li>
+                <li><strong>Code Generation:</strong> HumanEval 74.4% pass@1 (Ultra), Natural2Code 74.9% (Ultra)</li>
+                <li><strong>Reasoning:</strong> Big-Bench Hard 83.6% (Ultra), MathVista 53.0% (Ultra)</li>
+                <li><strong>On-Device:</strong> Nano-1 (1.8B) achieves 48.9% MMLU, Nano-2 (3.25B) achieves 55.8% MMLU</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis',
+                padding: 20
+            }
+        });
+    </script>
+</body>
+</html>
