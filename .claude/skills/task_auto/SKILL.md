@@ -273,18 +273,40 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 
 ### 执行流程
 
+#### 模式 1：完整分析+对比（-comp）
+
 **阶段 1：逐个分析**
 1. 下载所有论文 PDF
 2. 逐个生成每篇论文的深度分析：
    - `<论文目录>/analysis/after_read_paper.md` (8章完整分析)
    - `<论文目录>/analysis/analyse.html` (架构流程图)
 
-**阶段 2：横向比较**（需要 Claude 执行）
+**阶段 2：横向比较**
 1. 读取所有已生成的 `after_read_paper.md`
 2. 提取关键信息进行系统对比
 3. 基于知识库 `docs/references.yaml` 进行深度分析
 4. 生成 `<task_dir>/compare.md`（横向对比文档）
 5. 可选生成 `<task_dir>/compare.html`（对比流程图）
+
+#### 模式 2：仅对比（-only-comp）⭐ 快速模式
+
+**仅一个阶段：快速对比**
+1. 下载所有论文 PDF
+2. **跳过逐个深度分析**
+3. 直接读取 PDF 提取关键信息
+4. 生成 `<task_dir>/compare.md`（横向对比文档）
+5. 生成 `<task_dir>/compare.html`（对比流程图）
+
+**适用场景**：
+- ✅ 快速了解多篇论文的差异
+- ✅ 技术选型的初步调研
+- ✅ 不需要每篇论文的详细分析
+- ✅ 节省时间（跳过8章深度分析）
+
+**使用方式**：
+```bash
+/task_auto -link {url1,url2,url3} -dir task_1_vla -only-comp
+```
 
 ### 输出文件格式
 
@@ -398,6 +420,18 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 # 输出：
 # - task_2_encoder/arxiv-*/analysis/ (各自分析)
 # - task_2_encoder/compare.md (横向对比)
+
+# 示例 3: 快速对比（不逐个分析）⭐
+/task_auto -link {
+  https://arxiv.org/abs/2010.11929,  # ViT
+  https://arxiv.org/abs/2103.00020,  # CLIP
+  https://arxiv.org/abs/2304.07193   # DINOv2
+} -dir task_2_encoder -only-comp
+
+# 输出（快速模式）：
+# - task_2_encoder/arxiv-*/download_ref/*.pdf (仅PDF)
+# - task_2_encoder/compare.md (横向对比) ⭐
+# - task_2_encoder/compare.html (对比流程图) ⭐
 ```
 
 ## 论文分析质量保证
