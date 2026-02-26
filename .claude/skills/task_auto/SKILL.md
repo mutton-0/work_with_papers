@@ -14,8 +14,8 @@ description: 自动分析论文：输入单个或多个 PDF 链接，自动下�
 - 自动提取关键词作为文件夹名称
 - 自动创建标准化目录结构
 - 批量下载 PDF 到指定目录
-- 辅助生成阅读笔记 (analysis/after_read_paper.md)
-- 辅助生成架构流程图 (analysis/analyse.html)
+- 辅助生成阅读笔记 (analysis/after_read_paper.md) **[中文版本]**
+- 辅助生成架构流程图 (analysis/analyse.html) **[中文版本]**
 
 ## 使用方式
 
@@ -255,9 +255,94 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 | 速度 | ⚡ 最快 | 较慢 | 快 |
 | 适用场景 | arXiv 批量下载 | 文献调研 | 精确命名 |
 
+## 论文分析质量保证
+
+### ⚠️ 重要：防止分析错误
+
+**历史问题**: 2025-02-26 发现在分析 InternVLA-A1 时错误地生成了 GR00T-Embodied 的分析。
+
+**根本原因**: 调用 subagent 时没有强制要求先确认论文标题。
+
+### 标准分析流程（必须遵守）
+
+当调用 subagent 进行论文分析时，**必须**在 prompt 开头包含以下验证步骤：
+
+#### 步骤 0：强制确认论文标题
+
+```markdown
+## ⚠️ 重要：防止分析错误
+
+在开始分析之前，**必须**执行以下验证步骤：
+
+### 步骤 0：确认论文标题（强制执行）
+
+1. 读取 PDF 第 1 页：`{pdf_path}` pages: "1"
+2. 提取论文标题并输出确认信息
+3. **预期标题**: {expected_title}
+4. **arXiv ID**: {arxiv_id}
+5. **如果标题不匹配，立即停止并报错**
+
+示例输出：
+✓ 确认论文标题: [实际标题]
+✓ arXiv ID: [实际ID]
+✓ 标题匹配，继续分析...
+```
+
+#### 语言要求：必须使用中文
+
+**重要**: 生成的 `after_read_paper.md` 阅读笔记**必须使用中文**撰写。
+
+**中文翻译规范**：
+- 保持学术严谨性和准确性
+- 核心技术术语适当保留英文（如 VLA、V-JEPA 2、Transformer、ViT、DINOv2、CLIP 等）
+- 通用术语使用中文翻译（如 Vision Encoder → 视觉编码器、Pre-training → 预训练、Fine-tuning → 微调）
+- 所有技术参数、数字、公式保持不变
+- 不使用 emoji 表情符号
+- 使用有序列表组织内容
+
+**公式格式要求（飞书兼容）**：
+- 行内公式：`$公式内容$`（公式内部**不要有空格**）
+- 独立公式：`$$公式内容$$`（公式内部**不要有空格**）
+- ✅ 正确示例：`$R^{T×H×W×3}$`、`$\mathbb{R}^{d}$`、`$B×T×D$`
+- ❌ 错误示例：`$R^{T × H × W × 3}$`、`$\mathbb{R}^{d }$`、`$B × T × D$`
+- 维度表示：使用 `×` 而非空格或 `\times`
+- 注意：等号、加减号等运算符两侧也不要有空格（如 `$a=b+c$` 而非 `$a = b + c$`）
+
+#### HTML 架构图语言要求：必须使用中文
+
+**重要**: 生成的 `analyse.html` 架构流程图中的**所有文字描述必须使用中文**。
+
+**中文化要求**：
+- HTML 页面标题使用中文
+- Mermaid 流程图中的节点标签使用中文
+- 模块名称使用中文（如 Vision Encoder → 视觉编码器）
+- 图表说明和注释使用中文
+- 核心技术术语保留英文（如 V-JEPA 2、ViT-Large、Transformer）
+- 示例：
+  - ✅ "视觉编码器 (V-JEPA 2)"
+  - ✅ "输入: 视频帧序列"
+  - ✅ "输出: 动作Token"
+  - ❌ "Vision Encoder (V-JEPA 2)"
+  - ❌ "Input: Video Frames"
+
+#### 主 Agent 的验证职责
+
+在收到 subagent 结果后，主 agent 也应该：
+
+1. 检查生成的 `after_read_paper.md` 中的标题是否正确
+2. 对比 arXiv ID 和预期标题
+3. 如果发现错误，立即使用改进的 prompt 重新分析
+
+### 参考文档
+
+详细的防错措施和模板，请参考：
+- `paper_analysis_template.md` - 完整的分析流程和 prompt 模板
+- 包含历史错误案例和防止措施
+
 ## 相关文件
 
 - 简化参数脚本: scripts/run_task_auto_simple.sh ⭐
 - 批量处理脚本: scripts/run_task_auto_batch.sh
 - 单个论文脚本: scripts/run_task_auto.sh
+- 分析模板文档: paper_analysis_template.md
 - 输出目录: <task_dir>/<folder_name>/analysis/

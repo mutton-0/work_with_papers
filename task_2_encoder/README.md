@@ -120,16 +120,56 @@ python scripts/track_updates.py
 - HuggingFace Model Hub的新模型
 - 相关会议论文 (CVPR, ICCV, NeurIPS等)
 
-### 2. 下载和整理
+### 2. 批量下载和分析论文 ⭐
 
-对于有更新的encoder:
+**推荐方式：使用 task_auto skill 批量处理**
+
 ```bash
-cd encoders/clip_variants/CLIP
-# 下载最新论文和技术报告
-# 更新README和分析文档
+# 批量处理多个 Encoder 论文
+/task_auto -link {
+  https://arxiv.org/abs/XXXX.XXXXX,  # ViT 论文
+  https://arxiv.org/abs/YYYY.YYYYY,  # CLIP 论文
+  https://arxiv.org/abs/ZZZZ.ZZZZZ,  # DINOv2 论文
+  https://arxiv.org/abs/AAAA.AAAAA,  # SigLIP 论文
+  https://arxiv.org/abs/BBBB.BBBBB   # EVA 论文
+} -dir task_2_encoder
 ```
 
-### 3. 生成对比分析
+**task_auto 自动完成**:
+- ✅ 下载所有论文 PDF
+- ✅ 生成中文阅读笔记（`analysis/after_read_paper.md`）
+- ✅ 生成中文架构流程图（`analysis/analyse.html`）
+- ✅ 公式符合飞书格式（无空格）
+- ✅ 论文标题验证
+- ✅ 质量保证检查
+
+**输出目录**:
+```
+task_2_encoder/arxiv-{id}/
+├── download_ref/
+│   └── {id}.pdf
+└── analysis/
+    ├── after_read_paper.md    # 中文阅读笔记（飞书格式）
+    └── analyse.html           # 中文架构流程图
+```
+
+### 3. Encoder 特定分析（手动/半自动）
+
+在 task_auto 生成的标准分析基础上，补充 Encoder 领域特定内容：
+
+```bash
+# 针对每个 Encoder，补充以下分析
+cd encoders/clip_variants/CLIP
+```
+
+**Encoder 特定分析内容**:
+- 架构对比表（参数量、FLOPs、精度）
+- 性能基准对比（ImageNet、零样本等）
+- 预训练方法和数据集详解
+- 效率分析（推理速度、内存占用）
+- 选型建议和适用场景
+
+### 4. 生成对比分析
 
 ```bash
 python scripts/generate_comparison.py --output encoder_comparison.md
@@ -288,16 +328,48 @@ encoders/{category}/{encoder_name}/
 2. 淘汰过时的架构
 3. 添加新兴的重要架构
 
-## Skills使用
+## Skills 使用说明
 
-### 下载论文
-参考 `.claude/download/SKILL.md`
+### ⭐ 推荐：使用 task_auto (Base Skill)
 
-### 分析架构
-对每个encoder生成详细的架构分析文档
+**统一论文分析入口**：`/task_auto`
 
-### 绘制流程图
-使用draw skill生成encoder的架构流程图
+**功能**:
+- 论文下载（单个/批量）
+- 中文阅读笔记生成（飞书公式格式）
+- 中文 HTML 架构流程图
+- 论文标题验证
+- 质量保证
+
+**使用方式**:
+```bash
+# 批量处理（推荐）
+/task_auto -link {url1,url2,url3} -dir task_2_encoder
+
+# 单个处理
+/task_auto -link {url} -dir task_2_encoder
+```
+
+**详细文档**: `.claude/skills/task_auto/SKILL.md`
+
+---
+
+### 📦 历史 Skills（已被 task_auto 替代）
+
+以下 skills 已整合到 `task_auto` 中，建议直接使用 `task_auto`：
+
+#### download/SKILL.md ⚠️ 已弃用
+- 功能：下载论文 PDF
+- **替代方案**: 使用 `/task_auto` 自动下载
+
+---
+
+### Encoder 领域特定分析
+
+在 task_auto 生成的标准分析基础上，手动补充：
+- 架构对比表（与其他 Encoder 的对比）
+- 性能基准测试结果汇总
+- 选型建议和适用场景分析
 
 ## 配置说明
 
@@ -313,4 +385,12 @@ encoders/{category}/{encoder_name}/
 - HuggingFace Vision Models: https://huggingface.co/models?pipeline_tag=image-classification
 - Awesome Vision Transformers: https://github.com/xxxxx/awesome-vit
 
-最后更新: 2026-02-24
+## Skill 架构说明
+
+本任务采用 **Base Skill + Task-Specific Skills** 架构：
+- **Base Skill** (`task_auto`): 提供统一的论文分析能力
+- **Task-Specific** (task2): 专注 Encoder 领域特定逻辑
+
+详见 `.claude/CLAUDE.md` 中的 "Skill 架构设计" 章节。
+
+最后更新: 2026-02-26

@@ -1,5 +1,25 @@
 # Download arXiv Paper
 
+⚠️ **已弃用 - 请使用 `/task_auto` 替代**
+
+**本 skill 已被整合到 `task_auto` 中，建议直接使用：**
+```bash
+/task_auto -link {url} -dir task_1_vla
+```
+
+`task_auto` 提供更完整的功能：
+- ✅ 论文下载
+- ✅ 中文阅读笔记生成（飞书公式格式）
+- ✅ 中文 HTML 架构流程图
+- ✅ 论文标题验证
+- ✅ 质量保证
+
+详见：`.claude/skills/task_auto/SKILL.md`
+
+---
+
+## 原有功能说明（仅供参考）
+
 下载arXiv论文PDF，自动重命名为论文标题，并创建对应文件夹。
 
 ## 使用方式

@@ -68,6 +68,237 @@ Claude: 正在执行所有任务...
 Claude: 所有任务执行完成！
 ```
 
+## Skill 架构设计
+
+### 核心理念：Base Skill + Task-Specific Skills
+
+本项目采用分层的 Skill 架构设计，将通用的论文分析能力提取为 Base Skill，各个任务专注于领域特定逻辑。
+
+```
+┌─────────────────────────────────────────────────┐
+│   task_auto (Base Skill)                        │
+│   - 论文下载（单个/批量）                          │
+│   - 中文阅读笔记生成（飞书公式格式）                 │
+│   - 中文 HTML 架构流程图                          │
+│   - 论文标题验证机制                              │
+│   - 质量保证流程                                  │
+└─────────────────────────────────────────────────┘
+           ↑               ↑               ↑
+           │               │               │
+    ┌──────┴────┐   ┌──────┴────┐   ┌──────┴────┐
+    │  task1    │   │  task2    │   │  task3    │
+    │ VLA追踪   │   │ Encoder   │   │ Training  │
+    └───────────┘   └───────────┘   └───────────┘
+    + 排行榜追踪     + 架构对比表     + 最佳实践
+    + Top 5 对比     + 性能基准       + 工程案例
+    + 性能汇总       + 选型建议       + 配置模板
+```
+
+### Base Skill: task_auto
+
+**职责**: 提供标准化的论文分析能力
+
+**核心功能**:
+1. **论文下载**: 支持单个或批量 arXiv/PDF 链接
+2. **中文阅读笔记**: 自动生成结构化的深度分析（7个主要章节）
+3. **飞书公式格式**: 所有数学公式符合飞书渲染要求（无空格）
+4. **中文架构图**: 交互式 Mermaid 流程图，节点标签全部中文化
+5. **质量保证**: 论文标题验证、格式检查、内容完整性验证
+
+**调用方式**:
+```bash
+# 单个论文
+/task_auto -link {https://arxiv.org/abs/2601.12345} -dir task_1_vla
+
+# 批量论文（推荐）
+/task_auto -link {url1,url2,url3,url4,url5} -dir task_1_vla
+```
+
+**输出结果**:
+```
+<task_dir>/<arxiv-id>/
+├── download_ref/
+│   └── <arxiv-id>.pdf
+└── analysis/
+    ├── after_read_paper.md    # 中文阅读笔记（飞书格式）
+    └── analyse.html           # 中文架构流程图
+```
+
+**质量标准**:
+- ✅ 全文中文撰写（核心术语保留英文）
+- ✅ 公式用 `$` 包裹且内部无空格
+- ✅ HTML 所有节点标签中文化
+- ✅ 论文标题强制验证
+- ✅ 7个完整章节结构
+
+### Task-Specific Skills
+
+#### task1 - VLA 模型追踪
+
+**调用 task_auto 进行论文分析** ✅
+
+**领域特定任务**:
+1. 追踪 HuggingFace VLM 排行榜 Top 5
+2. 批量分析 Top 5 VLA 论文（调用 task_auto）
+3. 生成 VLA 性能对比表
+4. 汇总在具身智能基准上的表现
+5. 更新 task_1_vla/README.md
+
+**工作流程**:
+```
+1. Explore subagent: 获取 HuggingFace 排行榜 Top 5
+2. 提取论文链接
+3. 调用 task_auto 批量分析:
+   /task_auto -link {url1,url2,url3,url4,url5} -dir task_1_vla
+4. 生成 VLA 特定对比分析
+5. 更新状态文件
+```
+
+#### task2 - Encoder 架构追踪
+
+**调用 task_auto 进行论文分析** ✅
+
+**领域特定任务**:
+1. 追踪主流 Vision/Multi-Modal Encoder 进展
+2. 批量分析 Encoder 论文（调用 task_auto）
+3. 生成架构对比表（参数量、FLOPs、精度）
+4. 提供选型建议和适用场景
+5. 更新 task_2_encoder/README.md
+
+**工作流程**:
+```
+1. 识别目标 Encoder（ViT、CLIP、DINOv2等）
+2. 收集最新论文链接
+3. 调用 task_auto 批量分析:
+   /task_auto -link {encoder_urls} -dir task_2_encoder
+4. 生成性能对比表和选型建议
+5. 更新状态文件
+```
+
+#### task3 - 训练流程追踪
+
+**调用 task_auto 进行论文分析** ✅
+
+**领域特定任务**:
+1. 追踪分布式训练、PEFT 等最新技术
+2. 批量分析训练方法论文（调用 task_auto）
+3. 整理最佳实践和配置模板
+4. 提供工程案例和实现建议
+5. 更新 task_3_train_process/README.md
+
+**工作流程**:
+```
+1. 收集训练优化技术论文
+2. 调用 task_auto 批量分析:
+   /task_auto -link {training_urls} -dir task_3_train_process
+3. 整理最佳实践知识库
+4. 生成配置模板和案例
+5. 更新状态文件
+```
+
+### 使用原则
+
+#### 1. 单一真理源 (Single Source of Truth)
+- **论文分析统一使用 task_auto**
+- 所有任务遵循相同的分析标准
+- 避免在多处实现相同功能
+
+#### 2. 专注分离 (Separation of Concerns)
+- **task_auto**: 专注通用论文分析
+- **task1/2/3**: 专注领域特定逻辑
+- 各司其职，边界清晰
+
+#### 3. 避免重复 (Don't Repeat Yourself)
+- 不在多个 skill 中重复定义论文分析流程
+- 改进只需在 task_auto 一处进行
+- 其他任务自动继承改进
+
+#### 4. 质量一致 (Consistent Quality)
+- 所有论文分析遵循相同质量标准
+- 中文、飞书格式、HTML 样式完全统一
+- 用户体验一致
+
+#### 5. 易于维护 (Easy Maintenance)
+- 修改 task_auto = 所有任务自动受益
+- 无需同步多个 skill 文件
+- 降低维护成本
+
+### 升级路径
+
+**当需要改进论文分析质量时**:
+
+```
+✅ 只需修改: .claude/skills/task_auto/SKILL.md
+↓
+✅ 自动应用到: task1、task2、task3
+↓
+✅ 无需额外操作: 所有论文分析自动升级
+```
+
+**示例场景**:
+- 新增公式格式规范 → task_auto 修改 → 所有任务立即生效
+- 优化 HTML 样式 → task_auto 修改 → 所有架构图统一更新
+- 添加新的分析维度 → task_auto 修改 → 所有笔记自动包含
+
+### 扩展性
+
+**添加新任务** (如 task4):
+```markdown
+1. 创建 task_4_new_area/ 目录
+2. 定义领域特定逻辑
+3. 调用 task_auto 进行论文分析 ✅
+4. 专注于该领域的特殊需求
+```
+
+**无需重新实现**:
+- ✅ 论文下载
+- ✅ 阅读笔记生成
+- ✅ 架构图绘制
+- ✅ 质量保证
+
+**继承所有优势**:
+- ✅ 中文化
+- ✅ 飞书格式
+- ✅ 标题验证
+- ✅ 完整性检查
+
+### 实际应用示例
+
+**场景 1: 批量分析 Top 5 VLA**
+```bash
+# 一次性处理所有论文
+/task_auto -link {
+  https://arxiv.org/abs/2601.12345,
+  https://arxiv.org/abs/2602.67890,
+  https://arxiv.org/abs/2603.11111,
+  https://arxiv.org/abs/2604.22222,
+  https://arxiv.org/abs/2605.33333
+} -dir task_1_vla
+
+# 结果：
+# - 5 个标准化的中文阅读笔记
+# - 5 个中文架构流程图
+# - 所有公式符合飞书格式
+# - 所有论文标题已验证
+```
+
+**场景 2: 独立研究单篇论文**
+```bash
+# 不属于任何任务的临时研究
+/task_auto -link {https://arxiv.org/abs/2606.44444} -dir research_temp
+
+# 获得相同质量的分析结果
+```
+
+**场景 3: 改进后自动应用**
+```
+用户: "公式格式不对，需要支持新的格式"
+↓
+修改 task_auto/SKILL.md
+↓
+下次运行 task1/task2/task3 时自动使用新格式 ✅
+```
+
 ## 核心领域
 
 ### 1. VLA (Vision-Language-Action Models)

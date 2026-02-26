@@ -1,0 +1,178 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Thumbnails
+._*
+
+# Files that might appear in the root of a volume
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.ico
+.com.apple.timemachine.donotpresent
+
+# Directories potentially created on remote AFP share
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+venv/
+ENV/
+env/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Papers (PDF files) - 论文 PDF 文件不提交到 git
+*.pdf
+
+# Backup files - 备份文件
+*.backup
+*.bak
+*_backup.*
+
+# Temporary test directories - 临时测试目录
+test*/
+temp*/
+tmp*/
+
+# Specific temporary directories - 特定临时目录
+sim2real_*/
+task1_vla_update/
+ref_md_html/
+
+# Temporary analysis results - 临时分析结果
+*_optimized.*
+optimization_recommendations.md
+training_best_practices.md
+
+# Temporary summary files - 临时总结文件（项目根目录）
+/EXECUTION_STATUS.md
+/OPTIMIZATION_*.md
+/REANALYSIS_*.md
+/SIM2REAL_*.md
+/SKILL_*.md
+/*_SUMMARY.md
+/*_GUIDE.md
+/*_REPORT.md
+
+# Temporary scripts - 临时脚本
+analyze_all_papers.sh
+create_*_docs.sh
+auto_analyze_*.py
+batch_analyze_*.sh
+reanalyze_*.sh
+sim2real_analysis_todo.md
+
+# HTML references - HTML 参考文件（临时）
+docs/task_auto_case_*.html
+
+# Status and update tracking (keep structure but ignore content)
+# 保留结构但忽略某些状态文件内容
+status.json
+last_update.txt
+
+# Knowledge base markdown files with special encoding
+# 保留知识库文件，但这些文件名包含中文编码
+# task_*_vla/[Knowledge]*.md
+# task_*_encoder/[Knowledge]*.md
+# task_*_train_process/[Knowledge]*.md
+
+# Large directories that should not be committed
+# 不应该提交的大型目录
+node_modules/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Generated files
+*.pyc
+*.pyo
+*.pyd
+.Python
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# pyenv
+.python-version
+
+# Celery stuff
+celerybeat-schedule
+celerybeat.pid
+
+# SageMath parsed files
+*.sage.py
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# Claude Code specific
+.claude/memory/*.md
+!.claude/memory/MEMORY.md

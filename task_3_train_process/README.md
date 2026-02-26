@@ -90,7 +90,51 @@ task_3_train_process/
 - 顶会 (NeurIPS, ICML, ICLR, CVPR)
 - 技术博客 (OpenAI, Meta AI, DeepMind)
 
-### 2. 整理技术文档
+### 2. 批量下载和分析论文 ⭐
+
+**推荐方式：使用 task_auto skill 批量处理**
+
+```bash
+# 批量处理训练相关论文
+/task_auto -link {
+  https://arxiv.org/abs/XXXX.XXXXX,  # LoRA 论文
+  https://arxiv.org/abs/YYYY.YYYYY,  # FSDP 论文
+  https://arxiv.org/abs/ZZZZ.ZZZZZ,  # Flash Attention 论文
+  https://arxiv.org/abs/AAAA.AAAAA,  # QLoRA 论文
+  https://arxiv.org/abs/BBBB.BBBBB   # ZeRO 论文
+} -dir task_3_train_process
+```
+
+**task_auto 自动完成**:
+- ✅ 下载所有论文 PDF
+- ✅ 生成中文阅读笔记（`analysis/after_read_paper.md`）
+- ✅ 生成中文架构流程图（`analysis/analyse.html`）
+- ✅ 公式符合飞书格式（无空格）
+- ✅ 论文标题验证
+- ✅ 质量保证检查
+
+**输出目录**:
+```
+task_3_train_process/arxiv-{id}/
+├── download_ref/
+│   └── {id}.pdf
+└── analysis/
+    ├── after_read_paper.md    # 中文阅读笔记（飞书格式）
+    └── analyse.html           # 中文架构流程图
+```
+
+### 3. 训练流程特定分析（手动/半自动）
+
+在 task_auto 生成的标准分析基础上，补充训练领域特定内容：
+
+**训练特定分析内容**:
+- 提取训练配置和超参数
+- 整理最佳实践和实现建议
+- 生成配置模板和代码示例
+- 分析效率和资源需求
+- 对比不同训练方法的优劣
+
+### 4. 整理技术文档
 
 对重要的训练技术创建详细文档:
 
@@ -480,4 +524,63 @@ A: ...
 - DeepSpeed Documentation: https://www.deepspeed.ai/
 - PyTorch FSDP Guide: https://pytorch.org/tutorials/intermediate/FSDP_tutorial.html
 
-最后更新: 2026-02-24
+## 已完成的技术文档
+
+### 训练效率优化 (efficiency_optimization.md)
+- ✅ Flash Attention和FlashAttention-2详解
+- ✅ 混合精度训练 (FP16, BF16, FP8)
+- ✅ 梯度检查点 (Gradient Checkpointing)
+- ✅ 高效优化器 (LAMB, Lion, Sophia)
+- ✅ 综合优化策略和最佳实践
+- ✅ 不同规模模型的推荐配置
+
+## 论文收集状态
+
+### 已整理待下载 (papers/efficiency/README.md)
+1. FlashAttention系列 (2篇)
+2. 混合精度训练相关 (3篇)
+3. 梯度检查点相关 (2篇)
+4. 高效优化器 (4篇)
+5. 内存优化技术 (2篇)
+6. 编译器优化 (2篇)
+
+总计: 15篇核心论文已列出详细信息和下载链接
+
+## Skills 使用说明
+
+### ⭐ 推荐：使用 task_auto (Base Skill)
+
+**统一论文分析入口**：`/task_auto`
+
+**功能**:
+- 论文下载（单个/批量）
+- 中文阅读笔记生成（飞书公式格式）
+- 中文 HTML 架构流程图
+- 论文标题验证
+- 质量保证
+
+**使用方式**:
+```bash
+# 批量处理（推荐）
+/task_auto -link {url1,url2,url3} -dir task_3_train_process
+
+# 单个处理
+/task_auto -link {url} -dir task_3_train_process
+```
+
+**详细文档**: `.claude/skills/task_auto/SKILL.md`
+
+**Skill 架构说明**: 详见 `.claude/CLAUDE.md` 中的 "Skill 架构设计" 章节
+
+---
+
+### 训练流程领域特定分析
+
+在 task_auto 生成的标准分析基础上，手动补充：
+- 训练配置和超参数提取
+- 最佳实践整理
+- 配置模板和代码示例
+- 效率分析和资源需求
+- 不同方法的对比评估
+
+最后更新: 2026-02-26

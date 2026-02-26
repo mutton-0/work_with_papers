@@ -74,71 +74,89 @@ python scripts/fetch_leaderboard.py
 }
 ```
 
-### 2. 搜索和下载论文 (自动)
+### 2. 批量下载和分析论文 (自动) ⭐
 
-对每个VLA执行:
+**推荐方式：使用 task_auto skill 批量处理**
 
 ```bash
-# 方式1: 使用Claude Code (推荐)
-cd No1_InternVL3-78B
-# 按照 .claude/SKILL.md 的指导执行
-
-# 方式2: 手动下载
-# 1. 联网搜索VLA官方论文
-# 2. 下载到 download_ref/
+# 一次性处理 Top 5 VLA 的所有论文
+/task_auto -link {
+  https://arxiv.org/abs/XXXX.XXXXX,  # No1 VLA 论文
+  https://arxiv.org/abs/YYYY.YYYYY,  # No2 VLA 论文
+  https://arxiv.org/abs/ZZZZ.ZZZZZ,  # No3 VLA 论文
+  https://arxiv.org/abs/AAAA.AAAAA,  # No4 VLA 论文
+  https://arxiv.org/abs/BBBB.BBBBB   # No5 VLA 论文
+} -dir task_1_vla
 ```
 
-**搜索策略**:
+**task_auto 自动完成**:
+- ✅ 下载所有论文 PDF
+- ✅ 生成中文阅读笔记（`analysis/after_read_paper.md`）
+- ✅ 生成中文架构流程图（`analysis/analyse.html`）
+- ✅ 公式符合飞书格式（无空格）
+- ✅ 论文标题验证
+- ✅ 质量保证检查
+
+**备用方式：逐个处理**
+
+```bash
+# 单独处理某个 VLA
+/task_auto -link {https://arxiv.org/abs/XXXX.XXXXX} -dir task_1_vla
+```
+
+**搜索论文链接策略**:
 1. 在arXiv搜索模型名称
 2. 在GitHub搜索官方仓库
 3. 在HuggingFace Model Card查找论文链接
 4. 在Google Scholar搜索相关文献
 
-### 3. 分析论文 (自动)
+### 3. VLA 特定分析 (手动/半自动)
 
-对下载的每篇论文执行:
+在 task_auto 生成的标准分析基础上，补充 VLA 领域特定内容:
 
 ```bash
-# 在VLA目录下执行
-# 1. 使用read skill生成阅读笔记
-# 2. 使用draw skill生成架构图
+# 针对每个 VLA，补充以下分析
+cd No1_InternVL3-78B/analysis
 ```
 
-**输出**:
-- `analysis/after_read_paper.md`: 结构化的论文笔记
-  - 核心创新点
-  - 模型架构详解
-  - 训练方法
-  - 实验结果
-  - 关键技术细节
+**VLA 特定分析内容**:
+- VLA 排行榜性能数据对比
+- 与其他 Top 5 VLA 的架构差异
+- 在具身智能基准测试上的特点
+- 适用于机器人任务的场景分析
+- 技术亮点和创新点提炼
 
-- `analysis/analyse.html`: 交互式架构流程图
-  - Mermaid流程图
+**task_auto 已生成的标准内容**:
+- `analysis/after_read_paper.md`: 中文结构化论文笔记（飞书格式）
+  - 1. 核心贡献
+  - 2. 模型架构（详细参数和维度）
+  - 3. 训练细节
+  - 4. 实验结果
+  - 5. 技术洞察
+  - 6. 实现建议
+  - 7. 总结与启示
+
+- `analysis/analyse.html`: 中文交互式架构流程图
+  - Mermaid 流程图（节点标签中文化）
   - 维度标注
   - 模块说明
   - 数据流分析
 
-### 4. 批量处理 (自动)
-
-处理所有Top 5 VLA:
+### 4. 更新状态和汇总 (半自动)
 
 ```bash
-bash scripts/process_all_vlas.sh
+# 更新 status.json
+python scripts/update_status.py
+
+# 生成 Top 5 对比表
+python scripts/generate_comparison.py
 ```
 
-**执行逻辑**:
-```bash
-for vla_dir in No*_*/; do
-    cd "$vla_dir"
-
-    # 执行该VLA的SKILL.md指导
-    # 1. 下载论文
-    # 2. 阅读分析
-    # 3. 绘制流程图
-
-    cd ..
-done
-```
+**汇总内容**:
+- Top 5 VLA 性能对比表
+- 各模型的架构特点总结
+- 在各基准测试上的排名
+- 推荐使用场景分析
 
 ## 配置说明
 
@@ -173,24 +191,51 @@ update:
   check_new_versions: true
 ```
 
-## Skills使用说明
+## Skills 使用说明
 
-### 下载论文 (download/SKILL.md)
+### ⭐ 推荐：使用 task_auto (Base Skill)
 
-从arXiv或其他来源下载VLA相关论文。
+**统一论文分析入口**：`/task_auto`
+
+**功能**:
+- 论文下载（单个/批量）
+- 中文阅读笔记生成（飞书公式格式）
+- 中文 HTML 架构流程图
+- 论文标题验证
+- 质量保证
 
 **使用方式**:
 ```bash
-# 在对应VLA目录下
-cd No1_InternVL3-78B
-# 执行下载skill，指定arXiv ID或URL
+# 批量处理（推荐）
+/task_auto -link {url1,url2,url3} -dir task_1_vla
+
+# 单个处理
+/task_auto -link {url} -dir task_1_vla
 ```
 
-**参考**: `.claude/download/SKILL.md`
+**详细文档**: `.claude/skills/task_auto/SKILL.md`
 
-### 阅读论文 (read/SKILL.md)
+---
 
-深度阅读PDF并生成结构化笔记。
+### 📦 历史 Skills（已被 task_auto 替代）
+
+以下 skills 已整合到 `task_auto` 中，建议直接使用 `task_auto`：
+
+#### download/SKILL.md ⚠️ 已弃用
+- 功能：下载论文 PDF
+- **替代方案**: 使用 `/task_auto` 自动下载
+
+#### read/SKILL.md ⚠️ 已弃用
+- 功能：生成阅读笔记
+- **替代方案**: 使用 `/task_auto` 自动生成中文笔记（飞书格式）
+
+#### draw/SKILL.md ⚠️ 已弃用
+- 功能：绘制架构流程图
+- **替代方案**: 使用 `/task_auto` 自动生成中文 HTML 流程图
+
+---
+
+### VLA 领域特定分析
 
 **重点关注**:
 - VLA模型架构 (Vision, Language, Action三个模块)
@@ -472,4 +517,12 @@ python scripts/compare_vlas.py --output vla_comparison.md
 - arXiv: https://arxiv.org
 - Papers with Code: https://paperswithcode.com/task/vision-language-action
 
-最后更新: 2026-02-24
+## Skill 架构说明
+
+本任务采用 **Base Skill + Task-Specific Skills** 架构：
+- **Base Skill** (`task_auto`): 提供统一的论文分析能力
+- **Task-Specific** (task1): 专注 VLA 领域特定逻辑
+
+详见 `.claude/CLAUDE.md` 中的 "Skill 架构设计" 章节。
+
+最后更新: 2026-02-26
