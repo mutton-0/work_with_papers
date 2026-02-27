@@ -1,831 +1,643 @@
-# Draw Paper Flowchart
+# Draw Paper Flowchart - Enhanced Edition
 
-⚠️ **已弃用 - 请使用 `/task_auto` 替代**
+## 功能增强版本
 
-**本 skill 已被整合到 `task_auto` 中，建议直接使用：**
-```bash
-/task_auto -link {url} -dir task_1_vla
-```
-
-`task_auto` 自动生成中文 HTML 架构流程图：
-- ✅ 所有节点标签中文化
-- ✅ 核心术语保留英文
-- ✅ 交互式 Mermaid 流程图
-- ✅ 完整的页面样式和说明
-
-详见：`.claude/skills/task_auto/SKILL.md`
-
----
-
-## 原有功能说明（仅供参考）
-
-根据论文内容生成Mermaid流程图，展示方法架构和流程。
+生成详尽的论文架构分析 HTML，参考 analyse_optimized.html 格式，包含：
+- ✅ TOC 导航目录（可跳转章节）
+- ✅ 多个详细流程图（整体 + 局部）
+- ✅ 关键技术数学公式推导
+- ✅ 算法伪代码和实现细节
+- ✅ 模块功能、原理、数据流、设计原因详解
+- ✅ 性能分析和消融实验
+- ✅ 交互式图表（Chart.js）
+- ✅ 中文化标签和说明（核心术语保留英文）
 
 ## 使用方式
 
-目标文件: `{args}`
+直接在 VLA 目录中调用，传入论文文件夹或 PDF 路径。
 
-## 重要要求
+根据论文内容生成详细的架构流程图和技术分析。
 
-1. **不使用emoji**: 流程图和HTML中不得出现任何emoji表情符号
-2. **详细描述**: 标注模型层数、输入输出张量维度、位置编码信息
-3. **维度准确性**: 如论文未明确说明具体数值，使用变量名(如B, T, C, H, W)或字母(M, N)代替，不要编造数值
-4. **公式渲染**: 如需在流程图中使用数学符号，遵循Mermaid语法限制，避免LaTeX
+## HTML 结构要求
 
-## 任务步骤
-
-### 1. 定位并分析PDF
-- 如果输入是文件夹名，在该文件夹中找到PDF文件
-- 如果输入是PDF路径，直接使用该文件
-- **重点阅读Method/Approach/Architecture章节**
-- **提取关键信息**: 层数、维度、参数量、位置编码方式
-
-### 2. 理解论文方法（E2E-Path级别要求）
-
-**必须提取的详细信息:**
-
-#### 2.1 输入规格表
-
-| 输入类型 | Shape信息 | 数据类型 | 说明 |
-|---------|----------|---------|------|
-| 图像输入 | (B, T, C, H, W, 3) | float32 | B=batch, T=时间步, C=相机数 |
-| 文本输入 | (B, L) | long | L=序列长度 |
-| 动作历史 | (B, T, A) | float32 | A=动作维度 |
-
-**具体数值示例**（如论文提供）：
-- 图像：(B, T=4, C=6, 224, 224, 3)
-- 文本：(B, L≤512)
-- 动作：(B, T=10, A=7)
-
-#### 2.2 网络配置表
-
-| 模块 | 层数 | 隐藏维度 | 注意力头数 | 其他参数 |
-|-----|------|---------|-----------|---------|
-| Vision Encoder | L=12 | D=768 | H=12 | Patch=16×16 |
-| Projector | - | 768→4096 | - | Type=MLP |
-| LLM | L'=32 | D=4096 | H=32 | Context=8192 |
-| Action Decoder | L''=6 | D=512 | H=8 | Type=Transformer |
-
-#### 2.3 特征维度变换表
-
-| 阶段 | 输入Shape | 操作 | 输出Shape | 说明 |
-|-----|----------|------|----------|------|
-| Patch Embed | (B, 3, 224, 224) | Conv(16×16) | (B, 196, 768) | 196=(224/16)² |
-| Vision Encoder | (B, 196, 768) | ViT-L/14 | (B, 196, 768) | 12层 |
-| Token Compress | (B, 196, 768) | Projector | (B, 64, 4096) | 压缩+映射 |
-| LLM | (B, 64+L, 4096) | GPT | (B, 64+L, 4096) | 32层 |
-| Action Head | (B, 64+L, 4096) | Linear | (B, A, V) | A=7, V=256 |
-
-#### 2.4 位置编码规格表
-
-| 编码类型 | 实现方式 | 维度 | 应用位置 | 说明 |
-|---------|---------|------|---------|------|
-| 空间PE | 2D Sinusoidal | D=768 | Vision Encoder | $PE(pos, 2i) = \sin(pos/10000^{2i/D})$ |
-| 时间PE | Learnable Embedding | D=768 | After Vision | Embedding(T=4, D=768) |
-| 相机PE | Learnable Embedding | D=768 | After Vision | Embedding(C=6, D=768) |
-| RoPE | Rotary Position | - | LLM | 旋转位置编码 |
-
-#### 2.5 数据流追踪
-
-每个模块必须标注：
-- 输入Shape：精确到每个维度
-- 输出Shape：精确到每个维度
-- 维度变换操作：Reshape/Flatten/Transpose/etc.
-- 参数量：如可获得
-
-**示例**：
-```
-Input(B,3,224,224) → PatchEmbed → (B,196,768)
-→ +PE(B,196,768) → ViT(12层) → (B,196,768)
-→ Pool → (B,1,768) → MLP → (B,1,4096)
-```
-
-### 3. 绘制Mermaid流程图（E2E-Path风格）
-
-**流程图必须包含的详细信息:**
-
-#### 3.1 每个模块标注格式（强制要求）
-
-```
-模块名称 [英文]
-━━━━━━━━━━━━━━━━
-输入: (精确Shape)
-输出: (精确Shape)
-━━━━━━━━━━━━━━━━
-层数: L=X
-维度: D=Y
-头数: H=Z (如有)
-━━━━━━━━━━━━━━━━
-参数量: M params (如有)
-关键操作: 具体说明
-```
-
-#### 3.2 数据变换标注
-
-在连接线上标注维度变换：
-```
-A -->|"(B,N,C) → (B,M,D)"| B
-```
-
-#### 3.3 子图划分
-
-使用subgraph清晰组织：
-- Input Layer（输入层）
-- Vision Encoding（视觉编码）
-- Position Encoding（位置编码）
-- Multi-Modal Fusion（多模态融合）
-- Task Heads（任务头）
-- Output Layer（输出层）
-
-**示例流程图（E2E-Path级别详细标注）:**
-
-```mermaid
-graph TB
-    subgraph Input["输入层 Input Layer"]
-        A["多相机图像 Multi-Camera Images<br/>━━━━━━━━━━━━━━━━<br/>Shape: (B, T, C, H, W, 3)<br/>B=batch size<br/>T=4 时间步<br/>C=6 相机数<br/>H=W=224 分辨率<br/>━━━━━━━━━━━━━━━━<br/>数据类型: torch.float32<br/>归一化: ImageNet stats"]
-    end
-
-    subgraph Encoder["视觉编码器 Vision Encoder"]
-        B["Vision Transformer ViT-L/14<br/>━━━━━━━━━━━━━━━━<br/>输入: (B*T*C, 3, 224, 224)<br/>输出: (B*T*C, N, D)<br/>━━━━━━━━━━━━━━━━<br/>Patch size: 16×16<br/>Patch数: N=196<br/>层数: L=12<br/>隐藏维度: D=768<br/>注意力头数: H=12<br/>━━━━━━━━━━━━━━━━<br/>参数量: 86M params<br/>操作: PatchEmbed + 12×TransformerBlock"]
-    end
-
-    subgraph PosEnc["位置编码 Position Encoding"]
-        C1["空间位置编码 Spatial PE<br/>━━━━━━━━━━━━━━━━<br/>类型: 2D Sinusoidal<br/>维度: D=768<br/>应用: 每个patch<br/>公式: PE(pos,2i)=sin(pos/10000^(2i/D))"]
-        C2["时间位置编码 Temporal PE<br/>━━━━━━━━━━━━━━━━<br/>类型: Learnable Embedding<br/>参数: Embedding(T=4, D=768)<br/>应用: 每个时间步<br/>初始化: Normal(0, 0.02)"]
-        C3["相机位置编码 Camera PE<br/>━━━━━━━━━━━━━━━━<br/>类型: Learnable Embedding<br/>参数: Embedding(C=6, D=768)<br/>应用: 每个相机<br/>初始化: Normal(0, 0.02)"]
-    end
-
-    subgraph Fusion["多模态融合 Multi-Modal Fusion"]
-        D["Transformer Decoder<br/>━━━━━━━━━━━━━━━━<br/>输入: (B, T×C×N, D)<br/>T×C×N = 4×6×196 = 4704<br/>输出: (B, Q, D)<br/>━━━━━━━━━━━━━━━━<br/>层数: L'=6<br/>维度: D=768<br/>注意力头数: H=8<br/>Query数: Q=100<br/>━━━━━━━━━━━━━━━━<br/>参数量: 32M params<br/>操作: Query + 6×DecoderBlock"]
-    end
-
-    subgraph Tasks["任务头 Task Heads"]
-        E1["检测头 Detection Head<br/>━━━━━━━━━━━━━━━━<br/>输入: (B, Q, D)<br/>MLP: D→D/2→10<br/>输出: (B, Q, 10)<br/>━━━━━━━━━━━━━━━━<br/>10维: 类别(6) + 边界框(4)<br/>激活: Sigmoid for box<br/>损失: FocalLoss + GIoULoss"]
-        E2["规划头 Planning Head<br/>━━━━━━━━━━━━━━━━<br/>输入: (B, Q, D)<br/>MLP: 3层 D→512→256→12<br/>Reshape: 12 → (6, 2)<br/>输出: (B, T_future, 2)<br/>━━━━━━━━━━━━━━━━<br/>T_future=6 未来时间步<br/>2维: (x, y) 坐标<br/>损失: L1Loss"]
-    end
-
-    subgraph Output["输出层 Output"]
-        F1["检测结果 Detection Results<br/>━━━━━━━━━━━━━━━━<br/>Shape: (B, N_det, 10)<br/>N_det: 检测到的物体数<br/>后处理: NMS(IoU=0.5)"]
-        F2["轨迹路点 Trajectory Waypoints<br/>━━━━━━━━━━━━━━━━<br/>Shape: (B, 6, 2)<br/>坐标系: 车辆中心<br/>范围: x∈[-50,50], y∈[-50,50]"]
-    end
-
-    A -->|"Reshape<br/>(B,T,C,H,W,3) → (B×T×C,3,H,W)"| B
-    B -->|"(B×T×C,N,D)"| C1
-    B -->|"(B×T×C,N,D)"| C2
-    B -->|"(B×T×C,N,D)"| C3
-    C1 -->|"Add PE<br/>(B×T×C,N,D)"| D
-    C2 -->|"Broadcast & Add<br/>(B×T×C,N,D)"| D
-    C3 -->|"Broadcast & Add<br/>(B×T×C,N,D)"| D
-    D -->|"Extract queries<br/>(B,Q,D)"| E1
-    D -->|"Extract queries<br/>(B,Q,D)"| E2
-    E1 -->|"Filter & NMS"| F1
-    E2 -->|"Denormalize"| F2
-
-    style Input fill:#e3f2fd
-    style Encoder fill:#fff3e0
-    style PosEnc fill:#f3e5f5
-    style Fusion fill:#e8f5e9
-    style Tasks fill:#ffe0b2
-    style Output fill:#fce4ec
-```
-
-**关键要求:**
-
-1. **维度标注规范**:
-   - 使用标准张量表示: (B, T, C, H, W)
-   - 明确说明每个字母的含义
-   - 如果论文给出具体数值，标注出来: T=4, C=6
-   - 如果未说明，使用变量: N_queries, D_hidden
-
-2. **层数信息**:
-   - Transformer layers: L=12
-   - MLP layers: 3
-   - Attention heads: 12
-
-3. **位置编码详情**:
-   - 类型: Learnable / Sinusoidal / Rotary
-   - 维度: D=768
-   - 实现方式: Embedding(vocab_size, dim)
-
-4. **不要编造数据**:
-   - 如果论文说"multi-layer"但未说明层数，标注为"L layers"
-   - 如果说"high-dimensional"但未说明维度，标注为"D dim"
-   - 如果说"multiple queries"但未说明数量，标注为"N queries"
-
-### 4. 生成HTML文件
-
-**HTML模板（不含emoji，支持数学符号）:**
+### 1. 页面头部
 
 ```html
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>论文标题 - 方法流程图</title>
-
-    <!-- Mermaid -->
+    <title>[论文名称] 架构深度解析</title>
     <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-
-    <!-- 如果流程图外需要渲染公式，引入MathJax -->
-    <script>
-    MathJax = {
-      tex: {
-        inlineMath: [['$', '$'], ['\\(', '\\)']],
-        displayMath: [['$$', '$$'], ['\\[', '\\]']]
-      }
-    };
-    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-
     <style>
+        /* 渐变背景 */
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
-            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             padding: 20px;
-            background: #f5f5f5;
-            color: #333;
         }
-        .container {
-            max-width: 1600px;
-            margin: 0 auto;
+        /* TOC 样式 */
+        .toc {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .toc a { color: #667eea; text-decoration: none; }
+        /* 章节样式 */
+        .section {
+            background: white;
+            padding: 50px;
+            border-radius: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        /* 模块卡片 */
+        .module-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 30px;
+            border-radius: 15px;
+            margin: 30px 0;
+            border-left: 6px solid #667eea;
+        }
+        /* 信息框 */
+        .function-box { background: #e8f5e9; border-left: 5px solid #4caf50; }
+        .principle-box { background: #e3f2fd; border-left: 5px solid #2196f3; }
+        .dataflow-box { background: #fff3e0; border-left: 5px solid #ff9800; }
+        .rationale-box { background: #f3e5f5; border-left: 5px solid #9c27b0; }
+        .performance-box { background: #fff9c4; border-left: 5px solid #ffc107; }
+        /* Badge 标签 */
+        .badge {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 8px 18px;
+            border-radius: 25px;
+            font-size: 14px;
+            margin-right: 10px;
+            font-weight: 600;
+        }
+        .page-badge { background: #764ba2; }
+        .formula-badge { background: #f093fb; }
+        /* 公式卡片 */
+        .formula-card {
             background: white;
             padding: 30px;
-            border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border-radius: 15px;
+            margin: 30px 0;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
         }
-        h1 {
-            color: #2c3e50;
-            border-bottom: 3px solid #3498db;
-            padding-bottom: 10px;
-            margin-bottom: 30px;
-        }
-        h2 {
-            color: #34495e;
-            margin-top: 30px;
-            border-left: 4px solid #3498db;
-            padding-left: 15px;
-        }
-        .description {
-            margin: 20px 0;
+        .formula-display {
+            text-align: center;
+            font-size: 1.2em;
+            margin: 25px 0;
             padding: 20px;
             background: #f8f9fa;
-            border-left: 4px solid #3498db;
-            border-radius: 4px;
+            border-radius: 10px;
         }
-        .description h3 {
-            margin-top: 0;
-            color: #2c3e50;
+        /* 变量列表 */
+        .variable-list {
+            list-style: none;
+            padding: 0;
         }
-        .description ul {
-            margin: 10px 0;
-            padding-left: 20px;
-        }
-        .description li {
-            margin: 8px 0;
-            line-height: 1.6;
-        }
-        .mermaid {
-            text-align: center;
-            margin: 40px 0;
-            background: white;
-        }
-        .specs {
-            margin: 30px 0;
-            padding: 20px;
-            background: #fff3e0;
-            border-radius: 4px;
-        }
-        .specs h3 {
-            margin-top: 0;
-            color: #e65100;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
+        .variable-list li {
             margin: 15px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            border-radius: 8px;
         }
-        th, td {
-            padding: 12px;
-            text-align: left;
-            border-bottom: 1px solid #ddd;
-        }
-        th {
-            background: #f5f5f5;
-            font-weight: 600;
-            color: #2c3e50;
-        }
-        code {
-            background: #f4f4f4;
-            padding: 2px 6px;
-            border-radius: 3px;
-            font-family: "Courier New", monospace;
-            font-size: 0.9em;
+        .var-name {
+            font-family: 'Courier New', monospace;
+            color: #e74c3c;
+            font-weight: bold;
+            font-size: 1.1em;
         }
     </style>
 </head>
-<body>
-    <div class="container">
-        <h1>论文标题 - 方法流程图</h1>
+```
 
-        <div class="description">
-            <h3>核心创新点</h3>
-            <ul>
-                <li>创新点1: 具体描述</li>
-                <li>创新点2: 具体描述</li>
-                <li>创新点3: 具体描述</li>
+### 2. TOC 导航目录
+
+**必须包含的 TOC 结构**：
+
+```html
+<div class="toc">
+    <h2>目录</h2>
+    <ul>
+        <li><a href="#overview">整体架构概览</a></li>
+        <li><a href="#module1">[核心模块1名称]</a></li>
+        <li><a href="#module2">[核心模块2名称]</a></li>
+        <li><a href="#module3">[核心模块3名称]</a></li>
+        <li><a href="#formulas">关键公式详解</a></li>
+        <li><a href="#algorithms">算法实现</a></li>
+        <li><a href="#performance">性能分析</a></li>
+    </ul>
+</div>
+```
+
+### 3. 整体架构章节
+
+**必须包含**：
+- 章节 id 属性（用于跳转）
+- 模块卡片说明
+- 整体架构 Mermaid 流程图
+
+```html
+<section id="overview" class="section">
+    <h2>整体架构概览</h2>
+
+    <div class="module-card">
+        <p style="font-size: 1.2em; line-height: 2;">
+            [论文核心理念和整体架构简介]
+        </p>
+    </div>
+
+    <div class="mermaid">
+    graph TB
+        Input["输入<br/>详细维度"] --> Module1["模块1<br/>━━━━━━━━━━<br/>输入: shape<br/>输出: shape<br/>━━━━━━━━━━<br/>关键参数"]
+        Module1 --> Module2["模块2<br/>..."]
+        Module2 --> Output["输出"]
+
+        style Input fill:#e3f2fd
+        style Module1 fill:#fff3e0
+        style Module2 fill:#e8f5e9
+        style Output fill:#a5d6a7
+    </div>
+</section>
+```
+
+### 4. 核心模块详解章节
+
+**每个核心模块必须包含**：
+
+```html
+<section id="module1" class="section">
+    <h2>[模块名称]</h2>
+
+    <!-- 章节引用 -->
+    <div class="chapter-ref">
+        <span class="badge">论文X.X节</span>
+        <span class="badge page-badge">第X-X页</span>
+        <span class="badge formula-badge">公式(X)-(X)</span>
+    </div>
+
+    <div class="module-card">
+        <!-- 1. 模块功能 -->
+        <h3>模块功能</h3>
+        <div class="info-box function-box">
+            <p>[模块要解决的核心问题和功能]</p>
+        </div>
+
+        <!-- 2. 技术原理 -->
+        <h3>技术原理</h3>
+        <div class="info-box principle-box">
+            <p>[模块的技术实现原理]</p>
+            <ul style="margin-left: 20px; margin-top: 10px;">
+                <li><strong>原理点1</strong>：详细说明</li>
+                <li><strong>原理点2</strong>：详细说明</li>
             </ul>
         </div>
 
-        <div class="specs">
-            <h3>模型详细规格表（E2E-Path风格）</h3>
-
-            <h4>输入输出规格</h4>
-            <table>
-                <tr>
-                    <th>特征名称</th>
-                    <th>Shape信息</th>
-                    <th>数据类型</th>
-                    <th>说明</th>
-                </tr>
-                <tr>
-                    <td>输入图像</td>
-                    <td><code>(B, T=4, C=6, 224, 224, 3)</code></td>
-                    <td>torch.float32</td>
-                    <td>多相机多时间步RGB图像，归一化到[0,1]</td>
-                </tr>
-                <tr>
-                    <td>文本指令</td>
-                    <td><code>(B, L)</code></td>
-                    <td>torch.long</td>
-                    <td>tokenized文本，L≤512</td>
-                </tr>
-                <tr>
-                    <td>检测输出</td>
-                    <td><code>(B, N_det, 10)</code></td>
-                    <td>torch.float32</td>
-                    <td>10维: 类别(6) + 边界框(4)</td>
-                </tr>
-                <tr>
-                    <td>轨迹输出</td>
-                    <td><code>(B, T_future=6, 2)</code></td>
-                    <td>torch.float32</td>
-                    <td>6个未来时间步的(x,y)坐标</td>
-                </tr>
-            </table>
-
-            <h4>网络架构参数</h4>
-            <table>
-                <tr>
-                    <th>组件</th>
-                    <th>层数</th>
-                    <th>隐藏维度</th>
-                    <th>注意力头数</th>
-                    <th>参数量</th>
-                    <th>说明</th>
-                </tr>
-                <tr>
-                    <td>Vision Encoder</td>
-                    <td>L=12</td>
-                    <td>D=768</td>
-                    <td>H=12</td>
-                    <td>86M</td>
-                    <td>ViT-L/14, Patch=14×14</td>
-                </tr>
-                <tr>
-                    <td>Projector</td>
-                    <td>2</td>
-                    <td>768→4096</td>
-                    <td>-</td>
-                    <td>6.3M</td>
-                    <td>2层MLP，GELU激活</td>
-                </tr>
-                <tr>
-                    <td>LLM Backbone</td>
-                    <td>L'=32</td>
-                    <td>D'=4096</td>
-                    <td>H'=32</td>
-                    <td>7B</td>
-                    <td>LLaMA-2架构</td>
-                </tr>
-                <tr>
-                    <td>Transformer Decoder</td>
-                    <td>L''=6</td>
-                    <td>D=768</td>
-                    <td>H=8</td>
-                    <td>32M</td>
-                    <td>Query-based，Q=100</td>
-                </tr>
-                <tr>
-                    <td>Detection Head</td>
-                    <td>3</td>
-                    <td>768→384→10</td>
-                    <td>-</td>
-                    <td>0.6M</td>
-                    <td>3层MLP</td>
-                </tr>
-                <tr>
-                    <td>Planning Head</td>
-                    <td>3</td>
-                    <td>768→512→256→12</td>
-                    <td>-</td>
-                    <td>1.2M</td>
-                    <td>输出reshape为(6,2)</td>
-                </tr>
-            </table>
-
-            <h4>维度变换流程</h4>
-            <table>
-                <tr>
-                    <th>阶段</th>
-                    <th>模块</th>
-                    <th>输入Shape</th>
-                    <th>输出Shape</th>
-                    <th>操作说明</th>
-                </tr>
-                <tr>
-                    <td>1</td>
-                    <td>Input</td>
-                    <td>-</td>
-                    <td>(B, T, C, H, W, 3)</td>
-                    <td>原始输入</td>
-                </tr>
-                <tr>
-                    <td>2</td>
-                    <td>Reshape</td>
-                    <td>(B, T, C, H, W, 3)</td>
-                    <td>(B×T×C, 3, H, W)</td>
-                    <td>展平时间和相机维度</td>
-                </tr>
-                <tr>
-                    <td>3</td>
-                    <td>Patch Embed</td>
-                    <td>(B×T×C, 3, 224, 224)</td>
-                    <td>(B×T×C, N=196, 768)</td>
-                    <td>Conv2d(3,768,k=14,s=14)</td>
-                </tr>
-                <tr>
-                    <td>4</td>
-                    <td>ViT Encoder</td>
-                    <td>(B×T×C, 196, 768)</td>
-                    <td>(B×T×C, 196, 768)</td>
-                    <td>12层Transformer</td>
-                </tr>
-                <tr>
-                    <td>5</td>
-                    <td>Add PE</td>
-                    <td>(B×T×C, 196, 768)</td>
-                    <td>(B×T×C, 196, 768)</td>
-                    <td>Spatial+Temporal+Camera</td>
-                </tr>
-                <tr>
-                    <td>6</td>
-                    <td>Reshape</td>
-                    <td>(B×T×C, N, D)</td>
-                    <td>(B, T×C×N, D)</td>
-                    <td>恢复batch维度</td>
-                </tr>
-                <tr>
-                    <td>7</td>
-                    <td>Decoder</td>
-                    <td>(B, 4704, 768)</td>
-                    <td>(B, Q=100, 768)</td>
-                    <td>Query-based attention</td>
-                </tr>
-                <tr>
-                    <td>8</td>
-                    <td>Task Heads</td>
-                    <td>(B, 100, 768)</td>
-                    <td>(B, N, 10) + (B, 6, 2)</td>
-                    <td>并行MLP输出</td>
-                </tr>
-            </table>
-
-            <h4>位置编码配置</h4>
-            <table>
-                <tr>
-                    <th>类型</th>
-                    <th>实现方式</th>
-                    <th>维度</th>
-                    <th>参数</th>
-                    <th>公式/说明</th>
-                </tr>
-                <tr>
-                    <td>空间PE</td>
-                    <td>2D Sinusoidal</td>
-                    <td>768</td>
-                    <td>无需学习</td>
-                    <td>$\text{PE}(pos, 2i) = \sin(pos/10000^{2i/D})$</td>
-                </tr>
-                <tr>
-                    <td>时间PE</td>
-                    <td>Learnable</td>
-                    <td>768</td>
-                    <td>Embedding(4, 768)</td>
-                    <td>Normal初始化(0, 0.02)</td>
-                </tr>
-                <tr>
-                    <td>相机PE</td>
-                    <td>Learnable</td>
-                    <td>768</td>
-                    <td>Embedding(6, 768)</td>
-                    <td>Normal初始化(0, 0.02)</td>
-                </tr>
-                <tr>
-                    <td>RoPE</td>
-                    <td>Rotary</td>
-                    <td>4096</td>
-                    <td>无需学习</td>
-                    <td>应用于LLM层，$\theta_i=10000^{-2i/D}$</td>
-                </tr>
-            </table>
-
-            <h4>损失函数与权重</h4>
-            <table>
-                <tr>
-                    <th>损失项</th>
-                    <th>计算公式</th>
-                    <th>权重</th>
-                    <th>Shape</th>
-                    <th>说明</th>
-                </tr>
-                <tr>
-                    <td>检测分类损失</td>
-                    <td>FocalLoss</td>
-                    <td>$\lambda_1=2.0$</td>
-                    <td>(B, N_det)</td>
-                    <td>$\alpha=0.25, \gamma=2.0$</td>
-                </tr>
-                <tr>
-                    <td>边界框损失</td>
-                    <td>GIoULoss</td>
-                    <td>$\lambda_2=5.0$</td>
-                    <td>(B, N_det)</td>
-                    <td>Generalized IoU</td>
-                </tr>
-                <tr>
-                    <td>轨迹预测损失</td>
-                    <td>L1Loss</td>
-                    <td>$\lambda_3=1.0$</td>
-                    <td>(B, 6, 2)</td>
-                    <td>坐标级L1损失</td>
-                </tr>
-                <tr>
-                    <td colspan="5" style="text-align:center"><strong>总损失</strong>: $L_{total} = \lambda_1 L_{cls} + \lambda_2 L_{box} + \lambda_3 L_{traj}$</td>
-                </tr>
-            </table>
+        <!-- 3. 数据流与维度变化 -->
+        <h3>数据流与维度变化</h3>
+        <div class="info-box dataflow-box">
+            <code>
+                输入 (shape) → 操作1 → 中间结果 (shape)<br/>
+                → 操作2 → 输出 (shape)
+            </code>
         </div>
 
-        <h2>方法流程图</h2>
-        <div class="mermaid">
-graph TB
-    subgraph Input["Input Layer"]
-        A["Multi-Camera Images<br/>Shape: (B, T, C, H, W, 3)<br/>B=batch, T=4, C=6<br/>H=W=224"]
-    end
-
-    subgraph Encoder["Vision Encoder"]
-        B["Vision Transformer (ViT)<br/>Input: (B*T*C, 3, 224, 224)<br/>Patch size: 16x16<br/>Layers: L=12<br/>Hidden dim: D=768<br/>Heads: 12<br/>Output: (B*T*C, N, D)<br/>N=196 patches"]
-    end
-
-    subgraph PosEnc["Position Encoding"]
-        C1["Spatial PE: 2D Sinusoidal<br/>Dim: D=768"]
-        C2["Temporal PE: Learnable<br/>Embedding(T=4, D=768)"]
-        C3["Camera PE: Learnable<br/>Embedding(C=6, D=768)"]
-    end
-
-    subgraph Fusion["Multi-Modal Fusion"]
-        D["Transformer Decoder<br/>Input: (B, T*C*N, D)<br/>Layers: L'=6<br/>Heads: 8<br/>Query tokens: Q=100<br/>Output: (B, Q, D)"]
-    end
-
-    subgraph Tasks["Task Heads"]
-        E1["Detection Head<br/>Input: (B, Q, D)<br/>Output: (B, Q, 10)"]
-        E2["Planning Head<br/>Input: (B, Q, D)<br/>MLP layers: 3<br/>Output: (B, T_future, 2)"]
-    end
-
-    A --> B
-    B --> C1
-    B --> C2
-    B --> C3
-    C1 --> D
-    C2 --> D
-    C3 --> D
-    D --> E1
-    D --> E2
-
-    style Input fill:#e3f2fd
-    style Encoder fill:#fff3e0
-    style PosEnc fill:#f3e5f5
-    style Fusion fill:#e8f5e9
-    style Tasks fill:#ffe0b2
+        <!-- 4. 设计原因 -->
+        <h3>设计原因</h3>
+        <div class="info-box rationale-box">
+            <h4>为什么采用这种设计？</h4>
+            <p><strong>问题背景</strong>：[现有方法的问题]</p>
+            <ul style="margin-left: 20px;">
+                <li>问题1：说明</li>
+                <li>问题2：说明</li>
+            </ul>
+            <p style="margin-top: 10px;"><strong>本文解决方案</strong>：</p>
+            <ul style="margin-left: 20px;">
+                <li>创新点1：说明</li>
+                <li>创新点2：说明</li>
+                <li>实验证明：提升X%</li>
+            </ul>
         </div>
 
-        <div class="description">
-            <h3>数据流详细说明</h3>
-
-            <h4>前向传播流程</h4>
-            <ol>
-                <li><strong>输入预处理</strong>
-                    <ul>
-                        <li>原始输入: 多相机RGB图像 <code>(B, T=4, C=6, H, W, 3)</code></li>
-                        <li>Resize: 统一调整到 <code>(224, 224)</code> 分辨率</li>
-                        <li>Normalize: 使用ImageNet统计量 <code>mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]</code></li>
-                        <li>Reshape: 展平时间和相机维度 → <code>(B×T×C, 3, 224, 224)</code></li>
-                    </ul>
-                </li>
-
-                <li><strong>Vision Encoding</strong>
-                    <ul>
-                        <li>Patch Embedding: <code>Conv2d(3, 768, kernel=14, stride=14)</code> → <code>(B×24, 196, 768)</code></li>
-                        <li>Position Embedding: 添加可学习的位置嵌入</li>
-                        <li>ViT Layers: 12层Transformer，每层包含:
-                            <ul>
-                                <li>Multi-Head Self-Attention (12 heads)</li>
-                                <li>Layer Normalization</li>
-                                <li>FFN (768 → 3072 → 768)</li>
-                                <li>Residual Connection</li>
-                            </ul>
-                        </li>
-                        <li>输出: <code>(B×24, 196, 768)</code> 视觉特征</li>
-                    </ul>
-                </li>
-
-                <li><strong>Position Encoding</strong>
-                    <ul>
-                        <li>Spatial PE: 2D正弦位置编码，编码patch的空间位置</li>
-                        <li>Temporal PE: 可学习嵌入，区分不同时间步 <code>Embedding(4, 768)</code></li>
-                        <li>Camera PE: 可学习嵌入，区分不同相机 <code>Embedding(6, 768)</code></li>
-                        <li>融合方式: 逐元素相加 <code>F = F + PE_spatial + PE_temporal + PE_camera</code></li>
-                    </ul>
-                </li>
-
-                <li><strong>Multi-Modal Fusion</strong>
-                    <ul>
-                        <li>Reshape: <code>(B×24, 196, 768)</code> → <code>(B, 4704, 768)</code></li>
-                        <li>Query Initialization: 可学习的query tokens <code>(B, Q=100, 768)</code></li>
-                        <li>Transformer Decoder: 6层，每层包含:
-                            <ul>
-                                <li>Self-Attention on queries</li>
-                                <li>Cross-Attention with visual tokens</li>
-                                <li>FFN</li>
-                            </ul>
-                        </li>
-                        <li>输出: <code>(B, 100, 768)</code> 融合后特征</li>
-                    </ul>
-                </li>
-
-                <li><strong>Task-Specific Heads</strong>
-                    <ul>
-                        <li><strong>Detection Head</strong>:
-                            <ul>
-                                <li>MLP: <code>(B, 100, 768) → (B, 100, 384) → (B, 100, 10)</code></li>
-                                <li>输出解释: 前6维为类别logits，后4维为归一化的边界框 <code>[cx, cy, w, h]</code></li>
-                                <li>后处理: NMS with IoU threshold=0.5</li>
-                            </ul>
-                        </li>
-                        <li><strong>Planning Head</strong>:
-                            <ul>
-                                <li>MLP: <code>(B, 100, 768) → (B, 100, 512) → (B, 100, 256) → (B, 100, 12)</code></li>
-                                <li>Pooling: 对100个query取平均 → <code>(B, 12)</code></li>
-                                <li>Reshape: <code>(B, 12)</code> → <code>(B, 6, 2)</code></li>
-                                <li>输出解释: 6个未来时间步的 <code>(x, y)</code> 坐标，单位: 米</li>
-                                <li>后处理: 坐标去归一化，恢复到实际尺度</li>
-                            </ul>
-                        </li>
-                    </ul>
-                </li>
-
-                <li><strong>输出后处理</strong>
-                    <ul>
-                        <li>Detection: 应用置信度阈值(0.3) + NMS筛选</li>
-                        <li>Planning: 坐标变换到车辆坐标系，应用物理约束检查</li>
-                    </ul>
-                </li>
-            </ol>
-
-            <h4>关键维度变换总结</h4>
-            <pre style="background: #f4f4f4; padding: 15px; border-radius: 4px; overflow-x: auto;">
-Input(B,T,C,H,W,3)
-    ↓ Reshape
-(B×T×C,3,H,W) = (B×24,3,224,224)
-    ↓ PatchEmbed
-(B×24,N,D) = (B×24,196,768)
-    ↓ ViT(12 layers)
-(B×24,196,768)
-    ↓ +PE(spatial+temporal+camera)
-(B×24,196,768)
-    ↓ Reshape
-(B,T×C×N,D) = (B,4704,768)
-    ↓ TransformerDecoder(6 layers, Q=100)
-(B,Q,D) = (B,100,768)
-    ↓ ┌─ DetectionHead → (B,100,10) → (B,N_det,10)
-      └─ PlanningHead → (B,100,12) → (B,6,2)
-            </pre>
+        <!-- 5. 性能影响 -->
+        <h3>性能影响</h3>
+        <div class="info-box performance-box">
+            <ul style="margin-left: 20px;">
+                <li><strong>速度</strong>：相比基线加速X倍</li>
+                <li><strong>精度</strong>：性能提升X%</li>
+                <li><strong>内存</strong>：减少X%显存占用</li>
+            </ul>
         </div>
     </div>
 
-    <script>
-        mermaid.initialize({
-            startOnLoad: true,
-            theme: 'default',
-            flowchart: {
-                useMaxWidth: true,
-                htmlLabels: true,
-                curve: 'basis'
+    <!-- 模块详细流程图 -->
+    <h3>详细流程图</h3>
+    <div class="mermaid">
+    graph TB
+        [详细的模块内部流程图]
+    </div>
+</section>
+```
+
+### 5. 关键公式详解章节
+
+**必须包含**：
+
+```html
+<section id="formulas" class="section">
+    <h2>关键公式详解</h2>
+
+    <!-- 公式1 -->
+    <div class="formula-card">
+        <h3>公式1：[公式名称]</h3>
+
+        <div class="chapter-ref">
+            <span class="badge page-badge">第X页</span>
+            <span class="badge formula-badge">公式(X)</span>
+        </div>
+
+        <!-- 公式展示 -->
+        <div class="formula-display">
+            $$[LaTeX 公式]$$
+        </div>
+
+        <!-- 变量详细解释 -->
+        <h4>变量详细解释</h4>
+        <ul class="variable-list">
+            <li>
+                <span class="var-name">$变量名 \in \mathbb{R}^{维度}$</span><br/>
+                <strong>含义</strong>：变量的物理意义<br/>
+                <strong>维度解析</strong>：<br/>
+                &nbsp;&nbsp;• 维度1：说明<br/>
+                &nbsp;&nbsp;• 维度2：说明<br/>
+                <strong>来源</strong>：数据来源或计算方式
+            </li>
+            <!-- 更多变量 -->
+        </ul>
+
+        <!-- 推导过程 -->
+        <h4>推导过程</h4>
+        <ol style="margin-left: 20px; margin-top: 10px;">
+            <li><strong>步骤1</strong>：详细说明</li>
+            <li><strong>步骤2</strong>：详细说明</li>
+            <li><strong>步骤3</strong>：详细说明</li>
+        </ol>
+
+        <!-- 实现要点 -->
+        <h4>实现要点</h4>
+        <ul style="margin-left: 20px; margin-top: 10px;">
+            <li><strong>初始化</strong>：参数初始化方法</li>
+            <li><strong>数值稳定</strong>：数值稳定性技巧</li>
+            <li><strong>优化</strong>：计算优化方法</li>
+        </ul>
+    </div>
+
+    <!-- 公式2、3... -->
+</section>
+```
+
+### 6. 算法实现章节
+
+```html
+<section id="algorithms" class="section">
+    <h2>算法实现</h2>
+
+    <div class="algorithm">
+        <h3>算法1：[算法名称]</h3>
+        <pre><code class="language-python">
+def algorithm_name(inputs):
+    """
+    算法功能说明
+
+    输入:
+        参数1: 说明, shape (维度)
+        参数2: 说明, shape (维度)
+    输出:
+        结果: 说明, shape (维度)
+    """
+    # 步骤1: 详细注释
+    step1_result = operation1(inputs)
+
+    # 步骤2: 详细注释
+    step2_result = operation2(step1_result)
+
+    return final_result
+        </code></pre>
+    </div>
+
+    <!-- 算法2、3... -->
+</section>
+```
+
+### 7. 性能分析章节
+
+```html
+<section id="performance" class="section">
+    <h2>性能分析与消融实验</h2>
+
+    <!-- 性能对比图表 -->
+    <div class="chart-container">
+        <canvas id="performanceChart"></canvas>
+    </div>
+
+    <!-- 对比表格 -->
+    <table class="comparison-table">
+        <thead>
+            <tr>
+                <th>配置</th>
+                <th>Token数</th>
+                <th>训练时间</th>
+                <th>指标1</th>
+                <th>指标2</th>
+                <th>加速比</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>基线</td>
+                <td>1024</td>
+                <td>10.0h</td>
+                <td>80.0%</td>
+                <td>70.0%</td>
+                <td>1.0×</td>
+            </tr>
+            <!-- 更多配置 -->
+        </tbody>
+    </table>
+
+    <!-- 消融实验分析 -->
+    <div class="module-card">
+        <h3>消融实验分析</h3>
+        <div class="info-box performance-box">
+            <h4>模块独立贡献</h4>
+            <ul style="margin-left: 20px;">
+                <li><strong>模块1</strong>：性能提升X%</li>
+                <li><strong>模块2</strong>：性能提升X%</li>
+                <li><strong>组合效果</strong>：性能提升X%（超过独立相加）</li>
+            </ul>
+        </div>
+    </div>
+</section>
+```
+
+### 8. Chart.js 配置
+
+**页面末尾加入 JavaScript**：
+
+```html
+<script>
+    // 初始化 MathJax
+    MathJax = {
+        tex: {
+            inlineMath: [['$', '$'], ['\\(', '\\)']],
+            displayMath: [['$$', '$$'], ['\\[', '\\]']]
+        }
+    };
+
+    // 初始化 Mermaid
+    mermaid.initialize({
+        startOnLoad: true,
+        theme: 'default',
+        flowchart: {
+            useMaxWidth: true,
+            htmlLabels: true,
+            curve: 'basis'
+        }
+    });
+
+    // 性能对比图表
+    const ctx = document.getElementById('performanceChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['配置1', '配置2', '配置3', '配置4'],
+            datasets: [{
+                label: '性能指标1',
+                data: [80.0, 82.5, 84.0, 85.0],
+                backgroundColor: 'rgba(102, 126, 234, 0.5)',
+                borderColor: 'rgb(102, 126, 234)',
+                borderWidth: 2
+            }, {
+                label: '性能指标2',
+                data: [70.0, 72.0, 73.5, 75.0],
+                backgroundColor: 'rgba(118, 75, 162, 0.5)',
+                borderColor: 'rgb(118, 75, 162)',
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100
+                }
             }
-        });
-    </script>
-</body>
-</html>
+        }
+    });
+</script>
 ```
 
-**保存位置:**
-- 保存为 `{folder_name}/flowchart.html`
+## 质量要求
 
-## 绘图原则
+### 必须遵守的原则
 
-1. **详细标注**: 每个模块必须包含输入输出维度、层数等关键信息
-2. **清晰层次**: 使用subgraph组织不同层次的模块
-3. **颜色区分**: 用不同颜色标识不同功能模块
-4. **准确性**: 不编造数据，未知信息使用变量名
-5. **专业术语**: 保持英文或使用中英对照
-6. **禁止emoji**: 任何地方都不使用emoji表情符号
+1. **不使用 emoji**：保持学术严谨性
+2. **中文化标签**：所有标题、说明使用中文，核心术语保留英文
+3. **维度标注精确**：所有 shape 信息必须准确
+4. **公式正确渲染**：MathJax 公式内部无空格
+5. **流程图详细**：每个模块标注输入输出和关键参数
+6. **章节可跳转**：TOC 链接必须正确对应 section id
 
-## 维度表示规范
+### 内容完整性
 
-**推荐的变量命名:**
-- B: Batch size
-- T: Time steps (时间步)
-- C: Camera count (相机数量)
-- H, W: Height, Width (高度、宽度)
-- N: Number of tokens/patches
-- D: Hidden dimension (隐藏层维度)
-- L: Number of layers (层数)
-- Q: Number of queries
-- M: Arbitrary dimension (任意维度)
+每个核心模块必须包含：
+- [ ] 模块功能说明
+- [ ] 技术原理详解
+- [ ] 数据流和维度变化
+- [ ] 设计原因分析
+- [ ] 性能影响评估
+- [ ] 详细流程图
 
-**示例标注:**
+每个关键公式必须包含：
+- [ ] 公式 LaTeX 展示
+- [ ] 变量详细解释（含义、维度、来源）
+- [ ] 推导过程
+- [ ] 实现要点
+
+性能分析必须包含：
+- [ ] 交互式图表（Chart.js）
+- [ ] 对比表格
+- [ ] 消融实验分析
+- [ ] 定量性能数据
+
+### 流程图要求
+
+**整体架构图**：
+- 包含主要数据流
+- 标注关键维度变化
+- 使用颜色区分模块类型
+
+**模块详细图**：
+- 展示模块内部结构
+- 标注子模块之间的连接
+- 注明关键操作和参数
+
+**最少流程图数量**：
+- 1个整体架构图
+- 每个核心模块1个详细流程图
+- 至少3-5个流程图
+
+## 示例参考
+
+完整示例参考：`task_1_vla/No1_InternVL3-78B/analysis/analyse_optimized.html`
+
+关键特点：
+- TOC 导航清晰
+- 多个详细流程图
+- 公式推导完整
+- 模块卡片结构化
+- 性能分析可视化
+
+## 生成步骤
+
+1. 读取论文 PDF 或阅读笔记
+2. 提取核心模块列表
+3. 生成 TOC 目录结构
+4. 为每个核心模块生成完整章节
+5. 提取关键公式并详细解释
+6. 编写算法伪代码
+7. 准备性能对比数据
+8. 生成 Chart.js 配置
+9. 使用 Write 工具保存 HTML
+10. 验证所有链接和流程图正确渲染
+
+---
+
+## ⭐ 维度变化标注要求（重要）
+
+### 流程图中必须包含的维度信息
+
+每个模块节点必须明确标注输入输出维度，格式如下：
+
+**标准节点格式**：
 ```
-正确: "Input: (B, T=4, C=6, H, W, 3)"
-正确: "Layers: L=12"
-正确: "Output: (B, N, D=768)"
-正确: "Queries: Q queries" (论文未说明具体数量)
-正确: "MLP: M layers" (论文未说明具体层数)
-
-错误: "Input: (32, 4, 6, 224, 224, 3)" (不要假设batch size)
-错误: "Layers: 大约10层" (不准确)
-错误: "Output: 高维特征" (太模糊)
+模块名称 [英文名称]
+━━━━━━━━━━
+输入: (维度信息)
+输出: (维度信息)
+━━━━━━━━━━
+关键参数
+━━━━━━━━━━
+压缩比/操作说明
 ```
 
-## 公式处理
+### Mermaid 节点标注示例
 
-**注意**: Mermaid流程图内部不支持LaTeX渲染。
+#### 示例 1: 完整的维度标注
 
-**解决方案:**
-1. 在流程图节点中，避免使用复杂公式
-2. 简单符号可以用文本: "dim=D", "size=NxN"
-3. 复杂公式放在HTML的文字说明区域，使用MathJax渲染
+```mermaid
+graph TB
+    Input["输入图像<br/>━━━━━━━━━━<br/>输入: -<br/>输出: (B, 448, 448, 3)<br/>━━━━━━━━━━<br/>分辨率: 448×448<br/>通道: RGB"]
 
-**示例:**
+    Encoder["视觉编码器<br/>InternViT-300M-448px<br/>━━━━━━━━━━<br/>输入: (B, 448, 448, 3)<br/>输出: (B, 1024, 768)<br/>━━━━━━━━━━<br/>Patch size: 14×14<br/>Token数: 32×32=1024<br/>特征维度: 768"]
+
+    PVTC["PVTC压缩<br/>Pixel-shuffle双查询<br/>━━━━━━━━━━<br/>输入: (B, 1024, 768)<br/>输出: (B, 256, 2048)<br/>━━━━━━━━━━<br/>压缩比: 4:1<br/>窗口: 2×2→1<br/>━━━━━━━━━━<br/>维度映射: 768→2048"]
+
+    LLM["大语言模型<br/>InternLM2-1.8B<br/>━━━━━━━━━━<br/>输入: (B, 256, 2048)<br/>输出: (B, 256, 2048)<br/>━━━━━━━━━━<br/>层数: 23层<br/>注意力头数: 16"]
+
+    Input -->|"Reshape<br/>(448,448,3)→(B,448,448,3)"| Encoder
+    Encoder -->|"Token压缩<br/>(B,1024,768)→(B,256,2048)"| PVTC
+    PVTC -->|"特征传递<br/>(B,256,2048)"| LLM
 ```
-流程图内: "Linear: D -> D/2"
-说明区域: 线性变换将维度从 $D$ 降至 $D/2$，计算公式为 $y = Wx + b$
+
+#### 示例 2: Token 压缩技术对比
+
+```mermaid
+graph LR
+    Input["输入<br/>(B,1024,768)"]
+
+    PS["Pixel-shuffle<br/>━━━━━━<br/>输出: (B,256,2048)<br/>压缩: 4:1"]
+
+    TP["Triplane<br/>━━━━━━<br/>输出: (B,284,D)<br/>压缩: 3.6:1"]
+
+    Flex["Flex<br/>━━━━━━<br/>输出: (B,51,D)<br/>压缩: 20:1"]
+
+    Input --> PS
+    Input --> TP
+    Input --> Flex
 ```
 
-## 注意事项
+### 连接线上的维度标注
 
-1. **维度准确性最重要**
-   - 从论文中提取准确的维度信息
-   - 不确定的地方使用变量名
-   - 在规格表中列出所有关键维度
+在关键的数据流连接线上标注维度变化：
 
-2. **层数和参数**
-   - 明确标注Transformer层数
-   - 标注注意力Head数量
-   - 标注隐藏层维度
+```mermaid
+A -->|"维度变化说明<br/>(B,N1,D1)→(B,N2,D2)"| B
+A -->|"Reshape<br/>(B,H,W,C)→(B,N,D)"| B
+A -->|"压缩 4:1<br/>(B,1024,768)→(B,256,2048)"| B
+```
 
-3. **位置编码**
-   - 说明类型: Learnable / Sinusoidal / RoPE
-   - 标注维度
-   - 说明应用位置
+### 必须标注的关键信息
 
-4. **禁止事项**
-   - 不使用emoji
-   - 不编造未知数据
-   - 不使用模糊描述
+**1. 输入维度**：
+- 图像输入: (B, H, W, 3) 或 (B, C, H, W)
+- 视频输入: (B, T, H, W, 3)
+- Token序列: (B, N, D)
+- 多摄像头: (B, C_cam, H, W, 3)
 
-5. **专业性**
-   - 使用规范的张量表示
-   - 保持术语一致性
-   - 数据流方向清晰
+**2. 输出维度**：
+- 压缩后Token: (B, N', D')
+- 明确压缩比: N → N' (如 1024 → 256)
 
-## 质量检查清单
+**3. 关键参数**：
+- Patch size: P×P
+- Token数量: N = (H/P) × (W/P)
+- 特征维度: D
+- 压缩比: ratio
 
-生成HTML后检查:
+**4. 操作说明**：
+- Reshape: 维度重组
+- Pooling: 池化操作
+- Attention: 注意力压缩
+- Pixel-shuffle: 像素重排
+
+### Token 压缩模块特殊要求
+
+**必须额外标注**：
+- ✅ 压缩前Token数
+- ✅ 压缩后Token数
+- ✅ 压缩比（如 4:1、3.6:1、20:1）
+- ✅ 压缩方法（Pixel-shuffle、Pooling、Attention、Triplane、Flex）
+- ✅ 参数增量（如 +6.3M、+25M）
+
+**完整示例**：
+```mermaid
+RVTC["RVTC动态切片<br/>━━━━━━━━━━<br/>输入: (B, H, W, 3)<br/>输出: (B, R, 448, 448, 3)<br/>━━━━━━━━━━<br/>R∈[1,6] (动态)<br/>切片策略: 边长匹配<br/>━━━━━━━━━━<br/>效果: Token数减少<br/>1792×448 → 2 slices<br/>━━━━━━━━━━<br/>参数量: 0 (零参数)"]
+```
+
+### 质量检查清单（新增维度标注项）
+
+生成 HTML 后必须检查：
+- [ ] ✅ 所有模块节点包含输入维度
+- [ ] ✅ 所有模块节点包含输出维度
+- [ ] ✅ Token 压缩模块标注压缩比
+- [ ] ✅ 连接线上标注关键维度变化
+- [ ] ✅ 维度标注格式统一（使用 (B, N, D) 格式）
+- [ ] ✅ 压缩技术标注参数增量
 - [ ] 所有维度标注清晰且准确
 - [ ] 未知信息使用变量名而非编造数值
-- [ ] 层数和Head数等关键参数已标注
-- [ ] 位置编码方式和维度已说明
-- [ ] 没有任何emoji符号
+- [ ] 层数和 Head 数等关键参数已标注
+- [ ] 没有任何 emoji 符号
 - [ ] 流程图可以正确渲染
 - [ ] 模型规格表信息完整
 - [ ] 数据流说明清晰

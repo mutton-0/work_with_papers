@@ -168,6 +168,13 @@ task_2_encoder:
       organization: "BAAI"
       status: "active"
       added: "2026-02-24"
+    
+    - name: "JEPA-VLA"
+      url: "https://github.com/facebookresearch/vjepa2"
+      paper: "https://arxiv.org/pdf/2506.09985"
+      organization: "Meta"
+      status: "active"
+      added: "2026-02-27"
 
   # 基准测试
   benchmarks:

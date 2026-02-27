@@ -104,11 +104,11 @@ graph TB
     end
 
     subgraph ImageEncoder["Image Encoder (Vision Transformer)"]
-        I --> P["Patch Embedding<br/>16×16 patches → d=768/1024"]
+        I --> P["Patch Embedding<br/>16×16 patches --> d=768/1024"]
         P --> PE1["+ Position Encoding"]
         PE1 --> ViT["ViT Layers<br/>L=12 (ViT-B) or L=24 (ViT-L)<br/>heads=12/16, d_mlp=3072/4096"]
         ViT --> CLS1["[CLS] Token<br/>d=768/1024"]
-        CLS1 --> PROJ1["Linear Projection<br/>d → d_emb"]
+        CLS1 --> PROJ1["Linear Projection<br/>d --> d_emb"]
         PROJ1 --> NORM1["L2 Normalization<br/>→ unit sphere"]
     end
 
@@ -118,7 +118,7 @@ graph TB
         EMB --> PE2["+ Position Encoding"]
         PE2 --> TF["Transformer Layers<br/>L=12, heads=12<br/>d_mlp=3072, bidirectional"]
         TF --> CLS2["[CLS] Token<br/>d=768"]
-        CLS2 --> PROJ2["Linear Projection<br/>d → d_emb"]
+        CLS2 --> PROJ2["Linear Projection<br/>d --> d_emb"]
         PROJ2 --> NORM2["L2 Normalization<br/>→ unit sphere"]
     end
 
@@ -237,13 +237,13 @@ graph TB
         LN1["Layer Norm"] --> MHSA["Multi-Head Self-Attention<br/>heads=12/16<br/>d_head=64"]
         MHSA --> ADD1["+ Residual"]
         ADD1 --> LN2["Layer Norm"]
-        LN2 --> MLP["MLP<br/>d → d_mlp → d<br/>GELU activation<br/>d_mlp=3072/4096"]
+        LN2 --> MLP["MLP<br/>d --> d_mlp → d<br/>GELU activation<br/>d_mlp=3072/4096"]
         MLP --> ADD2["+ Residual"]
     end
 
     LN --> FINAL["Final Layer Norm"]
     FINAL --> EXTRACT["Extract [CLS] Token<br/>position 0"]
-    EXTRACT --> PROJECT["Linear Projection<br/>d → d_emb"]
+    EXTRACT --> PROJECT["Linear Projection<br/>d --> d_emb"]
     PROJECT --> NORMALIZE["L2 Normalize"]
     NORMALIZE --> OUTPUT["Image Embedding<br/>||v|| = 1"]
 
@@ -265,7 +265,7 @@ graph TB
         ENCODE --> ENC_TXT["Encode N texts<br/>→ T_emb [N×d_emb]"]
     end
 
-    ENC_IMG --> NORM["Normalize Embeddings<br/>L2 norm → unit vectors"]
+    ENC_IMG --> NORM["Normalize Embeddings<br/>L2 norm --> unit vectors"]
     ENC_TXT --> NORM
 
     NORM --> SIM_MATRIX["Compute Similarity Matrix<br/>S = I_emb @ T_emb^T<br/>S ∈ R^(N×N)"]

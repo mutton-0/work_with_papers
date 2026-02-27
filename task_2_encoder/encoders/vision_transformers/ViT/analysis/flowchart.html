@@ -86,7 +86,7 @@ graph TB
     end
 
     subgraph Embedding["Embedding Layer"]
-        C --> D["Linear Projection<br/>E ∈ R^(768×D)<br/>768 → D dimensions"]
+        C --> D["Linear Projection<br/>E ∈ R^(768×D)<br/>768 --> D dimensions"]
         D --> E["Patch Embeddings<br/>196 × D"]
         E --> F["Prepend Class Token<br/>[CLS] ∈ R^D"]
         F --> G["Add Position Embeddings<br/>E_pos ∈ R^((197)×D)<br/>Learnable 1D embeddings"]
@@ -101,7 +101,7 @@ graph TB
         K --> L["Residual Connection<br/>z'_l = MSA + z_(l-1)"]
 
         L --> M["Layer Norm<br/>LN(z'_l)"]
-        M --> N["MLP Block<br/>Linear(D → 4D) + GELU<br/>Linear(4D → D)"]
+        M --> N["MLP Block<br/>Linear(D --> 4D) + GELU<br/>Linear(4D --> D)"]
         N --> O["Residual Connection<br/>z_l = MLP + z'_l"]
 
         O --> P{"More<br/>Layers?"}
@@ -111,7 +111,7 @@ graph TB
 
     subgraph Output["Classification Head"]
         Q --> R["Extract Class Token<br/>z_L[0] ∈ R^D"]
-        R --> S["Linear Classifier<br/>D → num_classes"]
+        R --> S["Linear Classifier<br/>D --> num_classes"]
         S --> T["Class Logits<br/>num_classes"]
     end
 
@@ -124,10 +124,10 @@ graph TB
     end
 
     subgraph MLP_Detail["MLP Block Detail"]
-        N1["Input: z' ∈ R^(197×D)"] --> N2["Linear 1<br/>W_1 ∈ R^(D×4D)<br/>D → 4D"]
+        N1["Input: z' ∈ R^(197×D)"] --> N2["Linear 1<br/>W_1 ∈ R^(D×4D)<br/>D --> 4D"]
         N2 --> N3["GELU Activation<br/>x·Φ(x)"]
         N3 --> N4["Dropout<br/>p=0.1"]
-        N4 --> N5["Linear 2<br/>W_2 ∈ R^(4D×D)<br/>4D → D"]
+        N4 --> N5["Linear 2<br/>W_2 ∈ R^(4D×D)<br/>4D --> D"]
         N5 --> N6["Dropout<br/>p=0.1"]
     end
 

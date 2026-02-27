@@ -186,7 +186,7 @@ graph TB
 
         G --> G1[Multi-Head Self-Attention<br/>16 heads<br/>Head dim: 1408/16 = 88]
         G1 --> G2[Layer Norm + Residual]
-        G2 --> G3[MLP Block<br/>1408 → 8585 → 1408<br/>Expansion ratio: 6.1]
+        G2 --> G3[MLP Block<br/>1408 --> 8585 → 1408<br/>Expansion ratio: 6.1]
         G3 --> G4[Layer Norm + Residual]
         G4 --> H[Encoded Features<br/>256 × 1408]
     end
@@ -231,14 +231,14 @@ graph TB
     subgraph VisionPath["Vision Path"]
         V1[Input Image<br/>224×224 or 336×336] --> V2[EVA Encoder<br/>MIM pre-trained<br/>1.01B params]
         V2 --> V3[CLS Token Output<br/>1408 dim]
-        V3 --> V4[Vision Projection<br/>Linear layer<br/>1408 → d_model]
+        V3 --> V4[Vision Projection<br/>Linear layer<br/>1408 --> d_model]
         V4 --> V5[Vision Embedding<br/>d_model dim<br/>L2 normalized]
     end
 
     subgraph TextPath["Text Path"]
         T1[Input Text<br/>Token sequence] --> T2[Text Encoder<br/>Transformer<br/>~400M params]
         T2 --> T3[EOS Token Output<br/>text_dim]
-        T3 --> T4[Text Projection<br/>Linear layer<br/>text_dim → d_model]
+        T3 --> T4[Text Projection<br/>Linear layer<br/>text_dim --> d_model]
         T4 --> T5[Text Embedding<br/>d_model dim<br/>L2 normalized]
     end
 
@@ -340,12 +340,12 @@ graph TB
     B --> C[Multi-Head Self-Attention<br/>16 heads]
 
     subgraph MHSA["Multi-Head Self-Attention Details"]
-        C --> C1[Query, Key, Value<br/>Linear projections<br/>1408 → 3×1408]
+        C --> C1[Query, Key, Value<br/>Linear projections<br/>1408 --> 3×1408]
         C1 --> C2[Split into 16 heads<br/>Each head: 88 dim]
         C2 --> C3[Scaled Dot-Product Attention<br/>Softmax QK^T / sqrt d_k]
         C3 --> C4[Attention × Value<br/>Weighted sum]
-        C4 --> C5[Concatenate heads<br/>16×88 → 1408 dim]
-        C5 --> C6[Output Projection<br/>Linear 1408 → 1408]
+        C4 --> C5[Concatenate heads<br/>16×88 --> 1408 dim]
+        C5 --> C6[Output Projection<br/>Linear 1408 --> 1408]
     end
 
     C6 --> D[Residual Connection<br/>Add input]
@@ -353,9 +353,9 @@ graph TB
     E --> F[MLP Block]
 
     subgraph MLP["MLP Block Details"]
-        F --> F1[Linear Layer 1<br/>1408 → 8585<br/>Expansion ratio: 6.1]
+        F --> F1[Linear Layer 1<br/>1408 --> 8585<br/>Expansion ratio: 6.1]
         F1 --> F2[GELU Activation<br/>Non-linear transformation]
-        F2 --> F3[Linear Layer 2<br/>8585 → 1408<br/>Project back]
+        F2 --> F3[Linear Layer 2<br/>8585 --> 1408<br/>Project back]
     end
 
     F3 --> G[Residual Connection<br/>Add pre-MLP input]
@@ -395,7 +395,7 @@ graph LR
         I2 --> P1[Divide into Patches<br/>Patch size: 14×14]
         P1 --> P2[Number of patches<br/>224/14 × 224/14 = 16×16 = 256]
         P2 --> P3[Flatten patches<br/>256 × 14×14×3]
-        P3 --> P4[Linear projection<br/>588 → 1408 dim]
+        P3 --> P4[Linear projection<br/>588 --> 1408 dim]
         P4 --> P5[Patch embeddings<br/>256 × 1408]
     end
 
@@ -415,7 +415,7 @@ graph LR
     subgraph Decoding["Decoding"]
         E3 --> D1[Extract masked positions<br/>~102 × 1408]
         D1 --> D2[Lightweight decoder<br/>4 layers × 512 dim]
-        D2 --> D3[Reconstruction head<br/>512 → 588 dim]
+        D2 --> D3[Reconstruction head<br/>512 --> 588 dim]
         D3 --> D4[Predicted patches<br/>~102 × 14×14×3]
     end
 

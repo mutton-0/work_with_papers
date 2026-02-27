@@ -207,7 +207,7 @@ graph LR
         direction TB
         VIT_IMG["Input Image<br/>224x224x3 or 336x336x3"]
         VIT_PATCH["Patch Embedding<br/>14x14 patches<br/>→ 16x16 or 24x24 patches<br/>Each patch: 14×14×3 = 588"]
-        VIT_LINEAR["Linear Projection<br/>588 → 1024"]
+        VIT_LINEAR["Linear Projection<br/>588 --> 1024"]
         VIT_POS_EMB["Add Position Embedding<br/>Learned 1024-dim vectors"]
         VIT_CLS["Prepend [CLS] token<br/>1024-dim"]
 
@@ -216,7 +216,7 @@ graph LR
         VIT_BLOCK24["Transformer Block 24"]
 
         VIT_CLS_OUT["Extract [CLS] token<br/>1024-dim"]
-        VIT_PROJ_OUT["Linear Projection<br/>1024 → 768"]
+        VIT_PROJ_OUT["Linear Projection<br/>1024 --> 768"]
         VIT_L2["L2 Normalize<br/>Final: 768-dim"]
 
         VIT_IMG --> VIT_PATCH
@@ -235,7 +235,7 @@ graph LR
         direction TB
         TEXT_IN["Text Input<br/>'A photo of a dog'<br/>Tokenized with BPE"]
         TEXT_TOK["Token IDs<br/>Max 77 tokens<br/>Padded/truncated"]
-        TEXT_EMB_L["Token Embedding<br/>49,408 vocab → 512-dim"]
+        TEXT_EMB_L["Token Embedding<br/>49,408 vocab --> 512-dim"]
         TEXT_POS_L["Add Position Embedding<br/>Learned 512-dim"]
 
         TEXT_BLK1["Transformer Block 1<br/>Causal Self-Attention (8 heads)<br/>+ MLP"]
@@ -244,7 +244,7 @@ graph LR
 
         TEXT_EOS_L["Extract [EOS] token<br/>512-dim"]
         TEXT_LN["Layer Normalization"]
-        TEXT_PROJ_L["Linear Projection<br/>512 → d (512 or 768)"]
+        TEXT_PROJ_L["Linear Projection<br/>512 --> d (512 or 768)"]
         TEXT_L2_L["L2 Normalize<br/>Final: d-dim"]
 
         TEXT_IN --> TEXT_TOK
@@ -271,7 +271,7 @@ graph LR
         RN_SPATIAL["Spatial Features<br/>7x7x2048"]
         RN_GAP["Global Average Pool<br/>→ 2048-dim (Query)"]
         RN_ATT["Multi-Head QKV Attention<br/>Q: GAP features<br/>K,V: Spatial grid"]
-        RN_PROJ_R["Linear Projection<br/>2048 → 1024"]
+        RN_PROJ_R["Linear Projection<br/>2048 --> 1024"]
         RN_L2_R["L2 Normalize<br/>Final: 1024-dim"]
 
         RN_IMG --> RN_STEM
