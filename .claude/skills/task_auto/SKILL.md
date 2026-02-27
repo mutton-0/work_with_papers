@@ -5,17 +5,18 @@ description: 自动分析论文：输入单个或多个 PDF 链接，自动下�
 
 # 自动论文分析
 
-自动化论文处理流程：接收单个或多个 PDF 链接，下载论文，自动提取论文标题关键词作为文件夹名称，创建标准化目录结构，并辅助生成完整的分析报告。
+自动化论文处理流程：接收单个或多个 PDF 链接，下载论文，自动提取论文标题并生成简短模型名作为文件夹名称和文件名称，创建标准化目录结构，并辅助生成完整的分析报告。
 
 ## 功能
 
 - 支持单个或批量 PDF 链接输入
-- 自动从 arXiv 提取论文标题
-- 自动提取关键词作为文件夹名称
+- 自动从 arXiv API 提取论文完整标题
+- **使用简短模型名作为文件夹名称**（如 `V-JEPA 2/`、`SAM 3/`、`CLIP/`）
+- **使用简短模型名作为文件名称**（如 `V-JEPA 2.md`、`V-JEPA 2.html`）
 - 自动创建标准化目录结构
 - 批量下载 PDF 到指定目录
-- 辅助生成阅读笔记 (analysis/after_read_paper.md) **[中文版本]**
-- 辅助生成架构流程图 (analysis/analyse.html) **[中文版本]**
+- 辅助生成阅读笔记 (analysis/<简短名>.md) **[中文版本]**
+- 辅助生成架构流程图 (analysis/<简短名>.html) **[中文版本]**
 
 ## 使用方式
 
@@ -95,26 +96,70 @@ bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -com
 
 3. **生成的目录结构**
    ```
-   <task_dir>/<auto-extracted-keywords>/
+   <task_dir>/<简短模型名>/
    ├── .claude/
-   │   └── SKILL.md         # 执行指导
+   │   └── SKILL.md                # 执行指导
    ├── download_ref/
-   │   └── <arxiv-id>.pdf   # 下载的 PDF
+   │   └── <arxiv-id>.pdf          # 下载的 PDF
    └── analysis/
-       ├── after_read_paper.md  # 阅读笔记（待生成）
-       └── analyse.html         # 架构图（待生成）
+       ├── after_read_paper.md     # 阅读笔记（待生成）
+       └── analyse.html            # 架构图（待生成）
    ```
+
+   **注意**：
+   - 文件夹名称：使用简短模型名（如 `V-JEPA 2/`、`Alpamayo-R1/`、`SAM 3/`）
+   - Markdown 文件名：`after_read_paper.md`（标准统一名称）
+   - HTML 文件名：`analyse.html`（标准统一名称）
+   - Markdown 内的一级标题使用完整论文标题
 
 4. **支持的 URL 格式**
    - arXiv abs: `https://arxiv.org/abs/2401.12345`
    - arXiv pdf: `https://arxiv.org/pdf/2401.12345.pdf`
    - 直接 PDF: `https://example.com/paper.pdf`
 
-5. **文件夹命名示例**
-   - "InternVL3: Vision-Language Model" → `internvl3-vision-language-model`
-   - "CLIP: Contrastive Learning" → `clip-contrastive-learning`
-   - 自动过滤停用词（a, the, and, for, etc.）
-   - 限制长度为 50 字符
+5. **文件夹和文件命名规则**
+
+   **⭐ 推荐：使用简短易读的文件夹名称**
+
+   **文件夹命名规则**：
+   - **优先使用简短名称**：提取论文的核心模型名称或简称
+   - **保持可读性**：避免过长的标题，使用关键词
+   - **统一格式**：模型名 + 版本号（如适用）
+
+   **推荐格式示例**：
+   ```
+   ✅ 推荐格式（简短易读）：
+   - V-JEPA 2/                    # 而非 arxiv-2506.09985/
+   - Alpamayo-R1/                 # 而非 arxiv-2511.00088/
+   - SAM 3/                       # 而非 SAM 3: Segment Anything with Concepts/
+   - CLIP/                        # 而非 Learning Transferable Visual Models.../
+   - InternVL-X/                  # 而非 InternVL-X: Advancing and Accelerating.../
+   - DINOv2/                      # 而非 DINOv2: Learning Robust Visual Features.../
+
+   ❌ 避免格式（过长或不直观）：
+   - arxiv-2506.09985/            # arXiv ID 不直观
+   - InternVL-X: Advancing and Accelerating InternVL Series with Efficient Visual Token Compression/  # 太长
+   - Learning Transferable Visual Models From Natural Language Supervision/  # 太长
+   ```
+
+   **命名提取规则**：
+   1. **有明确模型名称**：直接使用模型名 + 版本号
+      - "V-JEPA 2: Self-Supervised..." → `V-JEPA 2/`
+      - "SAM 3: Segment Anything..." → `SAM 3/`
+      - "Alpamayo-R1: Bridging..." → `Alpamayo-R1/`
+
+   2. **无明确模型名但有缩写**：使用论文常见缩写
+      - "Learning Transferable Visual Models..." (CLIP论文) → `CLIP/`
+      - "Masked Autoencoders Are..." (MAE论文) → `MAE/`
+
+   3. **无模型名无缩写**：提取核心关键词（2-3个词）
+      - "Attention Is All You Need" → `Transformer/`
+      - "Deep Residual Learning..." → `ResNet/`
+
+   **文件命名**（保持详细）：
+   - **Markdown**：`after_read_paper.md`（标准名称）
+   - **HTML**：`analyse.html`（标准名称）
+   - Markdown 内的一级标题使用完整论文标题
 
 ## 预计时间
 
@@ -132,23 +177,26 @@ Claude: 检测到简化参数格式，开始处理 3 篇论文...
 
 处理论文 [1/3]
 PDF URL: https://arxiv.org/abs/2312.14238
-文件夹名称: arxiv-2312.14238
+提取论文标题: InternVL3: Vision-Language Model for Understanding
+文件夹名称: InternVL3
 ✓ PDF 下载完成
 
 处理论文 [2/3]
 PDF URL: https://arxiv.org/abs/2508.02324
-文件夹名称: arxiv-2508.02324
+提取论文标题: CLIP: Contrastive Learning of Visual Representations
+文件夹名称: CLIP
 ✓ PDF 下载完成
 
 处理论文 [3/3]
 PDF URL: https://arxiv.org/abs/2304.07193
-文件夹名称: arxiv-2304.07193
+提取论文标题: DINOv2: Learning Robust Visual Features
+文件夹名称: DINOv2
 ✓ PDF 下载完成
 
 完成！结果保存在：
-- task_1_vla/arxiv-2312.14238/
-- task_1_vla/arxiv-2508.02324/
-- task_1_vla/arxiv-2304.07193/
+- task_1_vla/InternVL3/
+- task_1_vla/CLIP/
+- task_1_vla/DINOv2/
 ```
 
 ### 示例 2: 不带花括号的简化格式
@@ -199,11 +247,14 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 [执行 run_task_auto_batch.sh]
 
 处理中...
-- 论文 1: internvl3-vision-language-model
-- 论文 2: multimodal-learning-framework
-- 论文 3: dinov2-self-supervised
+- 论文 1: InternVL3
+- 论文 2: Multimodal-LF
+- 论文 3: DINOv2
 
 完成！所有论文已保存到 task_1_vla/ 目录下。
+生成的分析文件：
+- InternVL3/analysis/after_read_paper.md
+- InternVL3/analysis/analyse.html
 ```
 
 ## 特性优势
@@ -216,37 +267,41 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 - ✅ **防重复**: 自动检测并添加序号后缀
 - ✅ **容错处理**: 单个失败不影响其他论文
 
-### 文件夹命名规则
+### 文件夹和文件命名规则
 
-**简化格式模式（run_task_auto_simple.sh）：**
-1. arXiv 链接 → `arxiv-<arxiv-id>` (如: `arxiv-2312.14238`)
-2. 其他 PDF URL → 从 URL 提取文件名
-3. 清理特殊字符，转小写
-4. 限制总长度 50 字符（从前面截断）
+**新规则（推荐：使用简短模型名称）：**
 
-**批量模式（run_task_auto_batch.sh）：**
-1. 从 arXiv API 获取论文完整标题
-2. 转小写并去除特殊字符
-3. 过滤常见停用词（a, the, and, for, in, on, at, to, of, with, from, by 等）
-4. 提取前 3-4 个关键词
-5. 用连字符连接
-6. 限制总长度 50 字符
+1. **文件夹命名**：
+   - **优先使用简短的模型名称或缩写**（如 `V-JEPA 2/`、`SAM 3/`、`CLIP/`）
+   - 从 arXiv API 或 PDF 提取论文完整标题后，提取核心模型名
+   - 规则参见上述"文件夹和文件命名规则"章节
+
+2. **Markdown 文件命名**：
+   - 文件名：`after_read_paper.md`（**标准统一名称**）
+   - 路径：`<task_dir>/<简短文件夹名>/analysis/after_read_paper.md`
+   - 示例：`task_1_vla/V-JEPA 2/analysis/after_read_paper.md`
+   - Markdown 内的一级标题使用完整论文标题
+
+3. **HTML 文件命名**：
+   - 文件名：`analyse.html`（**标准统一名称**）
+   - 路径：`<task_dir>/<简短文件夹名>/analysis/analyse.html`
+   - 示例：`task_1_vla/V-JEPA 2/analysis/analyse.html`
+   - HTML 页面标题使用完整论文标题
+
+**优势**：
+- ✅ 文件夹名称简短易读，便于快速识别
+- ✅ 文件名统一（after_read_paper.md、analyse.html），易于批处理
+- ✅ 避免文件系统路径过长问题
+- ✅ 命令行操作更方便（无需转义特殊字符）
+- ✅ Markdown 和 HTML 内部仍保留完整标题
 
 ### 适用场景
 
-**简化参数格式** - 最快速的批量处理⭐
-- 直接从命令行输入所有参数
-- 适合批量下载 arXiv 论文
-- 文件夹名称简洁（arxiv-<id>）
-
-**单个论文模式** - 精确控制文件夹名称
-- 特定模型追踪（如 InternVL3-78B）
-- 需要版本标注（如 Model-v2）
-
-**批量提取标题模式** - 智能命名
-- 文献调研批量下载
-- 自动提取论文标题关键词
-- 更具描述性的文件夹名称
+**所有模式** - 统一使用简短模型名称⭐
+- 文件夹使用简短模型名（如 V-JEPA 2、SAM 3、CLIP）
+- 文件名统一为标准名称（after_read_paper.md、analyse.html）
+- 易于识别和查找，避免路径过长
+- 适合所有场景（批量下载、文献调研、模型追踪）
 
 ## 三种模式对比
 
@@ -254,9 +309,10 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 |------|------------|------------|---------|
 | 脚本 | run_task_auto_simple.sh | run_task_auto_batch.sh | run_task_auto.sh |
 | 输入方式 | `-link {urls} -dir dir` | 交互式/参数 | 交互式/参数 |
-| 文件夹命名 | arxiv-ID | 标题关键词 | 手动指定 |
-| API 调用 | 否 | 是 | 可选 |
-| 速度 | ⚡ 最快 | 较慢 | 快 |
+| 文件夹命名 | **简短模型名** | **简短模型名** | **简短模型名** |
+| 文件命名 | **after_read_paper.md / analyse.html** | **after_read_paper.md / analyse.html** | **after_read_paper.md / analyse.html** |
+| API 调用 | 是 (提取标题) | 是 (提取标题) | 是 (提取标题) |
+| 速度 | ⚡ 最快 | 快 | 快 |
 | 适用场景 | arXiv 批量下载 | 文献调研 | 精确命名 |
 
 ## 横向比较分析（-comp 参数）⭐
@@ -430,9 +486,12 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 } -dir task_1_vla -comp
 
 # 输出：
-# - task_1_vla/arxiv-2312.14238/analysis/after_read_paper.md
-# - task_1_vla/arxiv-2508.02324/analysis/after_read_paper.md
-# - task_1_vla/arxiv-2601.02456/analysis/after_read_paper.md
+# - task_1_vla/InternVL3/analysis/after_read_paper.md
+# - task_1_vla/InternVL3/analysis/analyse.html
+# - task_1_vla/CLIP/analysis/after_read_paper.md
+# - task_1_vla/CLIP/analysis/analyse.html
+# - task_1_vla/DINOv2/analysis/after_read_paper.md
+# - task_1_vla/DINOv2/analysis/analyse.html
 # - task_1_vla/compare.md ⭐
 # - task_1_vla/compare.html ⭐
 
@@ -444,7 +503,9 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 } -dir task_2_encoder -comp
 
 # 输出：
-# - task_2_encoder/arxiv-*/analysis/ (各自分析)
+# - task_2_encoder/ViT/analysis/ (各自分析)
+# - task_2_encoder/CLIP/analysis/
+# - task_2_encoder/DINOv2/analysis/
 # - task_2_encoder/compare.md (横向对比)
 
 # 示例 3: 快速对比（不逐个分析）⚡
@@ -455,7 +516,9 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 } -dir task_2_encoder -only-comp
 
 # 输出（快速模式）：
-# - task_2_encoder/arxiv-*/download_ref/*.pdf (仅PDF)
+# - task_2_encoder/ViT/download_ref/*.pdf (仅PDF)
+# - task_2_encoder/CLIP/download_ref/*.pdf
+# - task_2_encoder/DINOv2/download_ref/*.pdf
 # - task_2_encoder/compare.md (快速对比) ⭐
 # - task_2_encoder/compare.html (对比流程图) ⭐
 
@@ -467,7 +530,9 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 } -dir task_2_encoder -comp-deep-only
 
 # 输出（深度对比模式）：
-# - task_2_encoder/arxiv-*/download_ref/*.pdf (仅PDF)
+# - task_2_encoder/ViT/download_ref/*.pdf (仅PDF)
+# - task_2_encoder/CLIP/download_ref/*.pdf
+# - task_2_encoder/DINOv2/download_ref/*.pdf
 # - task_2_encoder/deep_comp.md (深度对比，15+章) ⭐⭐
 # - task_2_encoder/deep_comp.html (丰富可视化) ⭐⭐
 ```
@@ -542,6 +607,12 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
   - ❌ "Vision Encoder (V-JEPA 2)"
   - ❌ "Input: Video Frames"
 
+**⚠️ Mermaid 箭头语法（防止语法错误）**：
+- **必须使用 ASCII 箭头**，禁止使用 Unicode 箭头字符
+- ✅ 正确语法：`-->` (实线), `-.->` (虚线), `==>` (粗箭头)
+- ❌ 错误语法：`→`, `-.→`, `-->→` (会导致 Mermaid 渲染失败)
+- 历史问题：2025-02-27 发现 36 个 HTML 文件使用了 Unicode 箭头导致语法错误
+
 #### 主 Agent 的验证职责
 
 在收到 subagent 结果后，主 agent 也应该：
@@ -562,7 +633,41 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 - 批量处理脚本: scripts/run_task_auto_batch.sh
 - 单个论文脚本: scripts/run_task_auto.sh
 - 分析模板文档: paper_analysis_template.md
-- 输出目录: <task_dir>/<folder_name>/analysis/
+- 输出目录: `<task_dir>/<论文标题>/analysis/`
+- 输出文件: `<task_dir>/<论文标题>/analysis/<论文标题>.md` 和 `<论文标题>.html`
+
+**示例输出路径**：
+```
+task_1_vla/
+├── InternVLA-A1/              # 简短文件夹名
+│   ├── download_ref/
+│   │   └── 2601.02456.pdf
+│   └── analysis/
+│       ├── InternVLA-A1.md        # 与文件夹名一致
+│       └── InternVLA-A1.html      # 与文件夹名一致
+└── compare.md (如果使用 -comp 参数)
+```
+
+**实际案例**：
+```
+v-jepa_comps/
+├── V-JEPA 2/                  # 而非 arxiv-2506.09985/
+│   └── analysis/
+│       ├── V-JEPA 2.md        # 而非 after_read_paper.md
+│       └── V-JEPA 2.html      # 而非 analyse.html
+├── Alpamayo-R1/               # 而非 arxiv-2511.00088/
+│   └── analysis/
+│       ├── Alpamayo-R1.md
+│       └── Alpamayo-R1.html
+├── SAM 3/                     # 而非 arxiv-2511.16719/
+│   └── analysis/
+│       ├── SAM 3.md
+│       └── SAM 3.html
+└── CLIP/                      # 而非 arxiv-2103.00020/
+    └── analysis/
+        ├── CLIP.md
+        └── CLIP.html
+```
 
 ## 横向比较分析（-comp 参数）⭐
 
@@ -664,9 +769,10 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 } -dir task_1_vla -comp
 
 # 输出：
-# - task_1_vla/arxiv-2312.14238/analysis/ (论文1分析)
-# - task_1_vla/arxiv-2508.02324/analysis/ (论文2分析)
-# - task_1_vla/arxiv-2601.02456/analysis/ (论文3分析)
+# - task_1_vla/InternVL3: Vision-Language Model/analysis/InternVL3: Vision-Language Model.md
+# - task_1_vla/InternVL3: Vision-Language Model/analysis/InternVL3: Vision-Language Model.html
+# - task_1_vla/CLIP: Contrastive Learning/analysis/ (论文2分析)
+# - task_1_vla/DINOv2: Self-Supervised Learning/analysis/ (论文3分析)
 # - task_1_vla/compare.md (横向对比)
 # - task_1_vla/compare.html (对比流程图)
 ```
@@ -717,3 +823,57 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 - 支持精简的增删，保持知识库更新
 
 **查看知识库**：参见 `docs/references.yaml`
+
+## 论文标题提取和文件命名
+
+### 标题提取方式
+
+1. **从 arXiv API 提取**：
+   - 对于 arXiv 链接，使用 arXiv API 获取论文元数据
+   - 提取 `title` 字段作为论文标题
+   - 保留原始标题格式（大小写、标点符号、冒号、空格）
+
+2. **从 PDF 提取**：
+   - 对于非 arXiv 链接，读取 PDF 第一页
+   - 提取论文标题（通常是最大字体的文本）
+   - 保留原始格式
+
+### 文件和文件夹命名规则
+
+**文件夹命名**（推荐简短格式）：
+```
+<task_dir>/<简短模型名>/
+```
+- 示例：`task_1_vla/InternVLA-A1/`（而非完整标题）
+- 示例：`task_2_encoder/ViT/`（而非 ViT: An Image is Worth 16x16 Words/）
+- 示例：`v-jepa_comps/V-JEPA 2/`（而非 arxiv-2506.09985/）
+
+**Markdown 文件命名**：
+```
+<task_dir>/<简短文件夹名>/analysis/<简短文件夹名>.md
+```
+- 使用与文件夹相同的简短名称作为文件名
+- 示例：`V-JEPA 2/analysis/V-JEPA 2.md`
+- 示例：`Alpamayo-R1/analysis/Alpamayo-R1.md`
+- 示例：`SAM 3/analysis/SAM 3.md`
+- 文件内容的一级大标题使用完整论文标题
+
+**HTML 文件命名**：
+```
+<task_dir>/<简短文件夹名>/analysis/<简短文件夹名>.html
+```
+- 使用与文件夹相同的简短名称作为文件名
+- 示例：`V-JEPA 2/analysis/V-JEPA 2.html`
+- 示例：`Alpamayo-R1/analysis/Alpamayo-R1.html`
+- 示例：`SAM 3/analysis/SAM 3.html`
+- HTML 页面标题使用完整论文标题
+
+### 命名优势
+
+✅ **简短易读**：文件夹和文件名都直观（V-JEPA 2 vs arxiv-2506.09985）
+✅ **易于查找**：通过模型名快速定位，无需记忆 arXiv ID
+✅ **避免过长路径**：防止文件系统路径长度限制问题
+✅ **命令行友好**：文件名简短，便于 tab 补全
+✅ **一致性**：文件夹名与文件名保持一致（V-JEPA 2/ → V-JEPA 2.md）
+✅ **易于引用**：在文档中引用时更清晰（`见 V-JEPA 2.md` 而非 `见 after_read_paper.md`）
+✅ **保留完整信息**：Markdown 和 HTML 内部仍使用完整论文标题
