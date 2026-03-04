@@ -38,6 +38,7 @@ def execute_skill(skill_name, args=""):
     env['CLAUDE_HEADLESS'] = '1'  # 无头模式
     env['CLAUDE_AUTO_APPROVE'] = '1'  # 自动批准
     env['CLAUDE_PERMISSION_MODE'] = 'auto'  # 自动权限模式
+    env['WEB_UI_MODE'] = 'true'  # Web UI调用标识
 
     # 构建输入
     if args:

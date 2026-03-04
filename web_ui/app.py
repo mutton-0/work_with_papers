@@ -47,6 +47,12 @@ def load_config():
 
 config = load_config()
 
+# 初始化session state
+if 'claude_conversation' not in st.session_state:
+    st.session_state.claude_conversation = []
+if 'task_running' not in st.session_state:
+    st.session_state.task_running = False
+
 # 标题
 st.title("🤖 VLA论文分析平台")
 st.markdown("欢迎使用VLA与Encoder前沿进展追踪工具！本工具可自动下载论文、生成分析、提取Figure并上传到飞书。")
@@ -104,17 +110,44 @@ with st.sidebar:
 
     st.markdown("---")
 
-    # Debug模式
+    # Debug模式（实时显示，不刷新页面）
     st.subheader("🐛 Debug模式")
-    show_debug = st.checkbox("显示Claude对话", value=False, help="显示与Claude的交互过程")
+    show_debug = st.checkbox(
+        "显示Claude对话",
+        value=False,
+        help="实时显示Claude对话，不影响当前任务",
+        key="debug_mode_checkbox"
+    )
+
+    # Debug对话框（固定在侧边栏）
+    if show_debug and st.session_state.claude_conversation:
+        with st.expander("💬 Claude对话", expanded=True):
+            # 创建滚动容器
+            conv_container = st.container()
+
+            with conv_container:
+                for msg in st.session_state.claude_conversation[-10:]:  # 最近10条
+                    if msg["role"] == "user":
+                        st.markdown(f"**👤 You**: `{msg['content']}`")
+                    else:
+                        st.markdown(f"**🤖 Claude**:")
+                        with st.container():
+                            st.text(msg['content'][:200] + "..." if len(msg['content']) > 200 else msg['content'])
+                    st.markdown("---")
+
+            # 清空按钮
+            if st.button("🗑️ 清空对话", key="clear_conv"):
+                st.session_state.claude_conversation = []
+                st.rerun()
 
 # 主界面 - Tabs
-tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
     "📄 论文分析 (task_auto)",
     "📊 任务追踪 (task1/2/3)",
     "🔍 智能搜索 (search)",
     "☁️ 飞书上传",
     "📊 对比分析 (task_comp)",
+    "💬 Claude对话",
     "📈 状态查看"
 ])
 
@@ -491,13 +524,20 @@ with tab4:
 
             with col_method2:
                 if st.button("🤖 Claude一键上传", type="primary", use_container_width=True):
-                    # 显示对话容器
-                    conversation_container = st.container()
+                    # 设置任务状态
+                    st.session_state.task_running = True
 
                     with st.spinner("正在调用Claude执行上传..."):
                         try:
                             # 使用claude_executor执行
                             executor_path = os.path.join(work_dir, "web_ui/claude_executor.py")
+
+                            # 记录发送的命令
+                            st.session_state.claude_conversation.append({
+                                "role": "user",
+                                "content": "/upload-feishu",
+                                "timestamp": datetime.now().isoformat()
+                            })
 
                             result = subprocess.run(
                                 ["python3", executor_path, "upload-feishu"],
@@ -512,6 +552,12 @@ with tab4:
                                 try:
                                     result_data = json.loads(result.stdout)
 
+                                    # 记录Claude的回复
+                                    if result_data.get("conversation"):
+                                        for msg in result_data["conversation"]:
+                                            if msg["role"] == "assistant":
+                                                st.session_state.claude_conversation.append(msg)
+
                                     if result_data.get("success"):
                                         st.success("✅ Claude上传完成！")
 
@@ -521,20 +567,9 @@ with tab4:
                                             st.balloons()
                                             st.success("🎉 文档已上传到飞书！")
 
-                                        # Debug模式：显示对话
-                                        if show_debug:
-                                            with st.expander("🐛 Claude对话记录", expanded=True):
-                                                for msg in result_data.get("conversation", []):
-                                                    if msg["role"] == "user":
-                                                        st.markdown(f"**👤 User**: {msg['content']}")
-                                                    else:
-                                                        st.markdown(f"**🤖 Claude**:")
-                                                        st.text_area(
-                                                            "",
-                                                            msg['content'],
-                                                            height=200,
-                                                            key=f"claude_output_{msg['timestamp']}"
-                                                        )
+                                        # 主区域显示简要结果
+                                        with st.expander("查看详细输出"):
+                                            st.text(output)
                                     else:
                                         st.error("❌ 上传失败")
                                         st.text(result_data.get("error", "未知错误"))
@@ -543,6 +578,13 @@ with tab4:
                                     # 如果不是JSON，直接显示输出
                                     st.warning("⚠️ 输出格式异常")
                                     st.text_area("原始输出", result.stdout, height=300)
+
+                                    # 也记录到conversation
+                                    st.session_state.claude_conversation.append({
+                                        "role": "assistant",
+                                        "content": result.stdout,
+                                        "timestamp": datetime.now().isoformat()
+                                    })
                             else:
                                 st.error("❌ 执行失败")
                                 st.text_area("错误", result.stderr, height=300)
@@ -551,6 +593,9 @@ with tab4:
                             st.error("⏱️ 执行超时（超过10分钟）")
                         except Exception as e:
                             st.error(f"❌ 错误: {e}")
+
+                    # 任务完成
+                    st.session_state.task_running = False
 
             st.markdown("---")
 
@@ -679,9 +724,104 @@ with tab5:
                     st.error(f"❌ 调用Claude失败: {e}")
 
 # ================================
-# Tab 6: 状态查看
+# Tab 6: Claude对话
 # ================================
 with tab6:
+    st.header("💬 与Claude对话")
+    st.markdown("直接与Claude Code交互，执行任何命令或提问")
+
+    # 初始化聊天历史
+    if 'chat_history' not in st.session_state:
+        st.session_state.chat_history = []
+
+    # 显示聊天历史
+    chat_container = st.container()
+
+    with chat_container:
+        for msg in st.session_state.chat_history:
+            if msg['role'] == 'user':
+                with st.chat_message("user"):
+                    st.markdown(msg['content'])
+            else:
+                with st.chat_message("assistant"):
+                    st.markdown(msg['content'])
+
+    # 输入框
+    user_input = st.chat_input("输入命令或问题（如：/upload-feishu）")
+
+    if user_input:
+        # 添加到历史
+        st.session_state.chat_history.append({
+            'role': 'user',
+            'content': user_input
+        })
+
+        with st.spinner("Claude正在处理..."):
+            try:
+                # 使用executor执行
+                executor_path = os.path.join(work_dir, "web_ui/claude_executor.py")
+
+                # 提取skill名称（如果是/xxx格式）
+                if user_input.startswith('/'):
+                    parts = user_input[1:].split(' ', 1)
+                    skill_name = parts[0]
+                    skill_args = parts[1] if len(parts) > 1 else ""
+
+                    result = subprocess.run(
+                        ["python3", executor_path, skill_name, skill_args] if skill_args else ["python3", executor_path, skill_name],
+                        cwd=work_dir,
+                        capture_output=True,
+                        text=True,
+                        timeout=1800
+                    )
+                else:
+                    # 普通对话（暂不支持）
+                    result = subprocess.CompletedProcess(
+                        args=[],
+                        returncode=0,
+                        stdout=json.dumps({
+                            "success": True,
+                            "output": "💡 提示：请使用 /skill_name 格式执行skill\n\n可用skill：\n- /task_auto\n- /upload-feishu\n- /search\n- /task_comp\n- /task1, /task2, /task3"
+                        }),
+                        stderr=""
+                    )
+
+                # 解析结果
+                if result.returncode == 0:
+                    try:
+                        result_data = json.loads(result.stdout)
+                        response = result_data.get('output', result.stdout)
+                    except:
+                        response = result.stdout
+                else:
+                    response = f"❌ 执行失败：\n{result.stderr}"
+
+                # 添加回复到历史
+                st.session_state.chat_history.append({
+                    'role': 'assistant',
+                    'content': response
+                })
+
+                st.rerun()
+
+            except Exception as e:
+                st.session_state.chat_history.append({
+                    'role': 'assistant',
+                    'content': f"❌ 错误：{e}"
+                })
+                st.rerun()
+
+    # 清空对话按钮
+    col_c1, col_c2 = st.columns([1, 4])
+    with col_c1:
+        if st.button("🗑️ 清空对话"):
+            st.session_state.chat_history = []
+            st.rerun()
+
+# ================================
+# Tab 7: 状态查看
+# ================================
+with tab7:
     st.header("📈 状态查看")
 
     if st.button("🔄 刷新状态"):
