@@ -102,6 +102,12 @@ with st.sidebar:
             help="你的飞书Open ID"
         )
 
+    st.markdown("---")
+
+    # Debug模式
+    st.subheader("🐛 Debug模式")
+    show_debug = st.checkbox("显示Claude对话", value=False, help="显示与Claude的交互过程")
+
 # 主界面 - Tabs
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "📄 论文分析 (task_auto)",
@@ -390,13 +396,18 @@ with tab3:
                 claude_cmd = "/Users/mut/.nvm/versions/node/v22.22.0/bin/claude"
 
                 try:
+                    # 创建新环境（unset CLAUDECODE）
+                    env = os.environ.copy()
+                    env.pop('CLAUDECODE', None)
+
                     # 执行 /search skill
                     result = subprocess.run(
                         [claude_cmd, "skill", "search", args_str],
                         cwd=work_dir,
                         capture_output=True,
                         text=True,
-                        timeout=1800
+                        timeout=1800,
+                        env=env
                     )
 
                     if result.returncode == 0:
@@ -480,14 +491,16 @@ with tab4:
 
             with col_method2:
                 if st.button("🤖 Claude一键上传", type="primary", use_container_width=True):
-                    with st.spinner("正在调用Claude Code执行上传..."):
-                        # 直接调用claude命令执行skill
-                        claude_cmd = "/Users/mut/.nvm/versions/node/v22.22.0/bin/claude"
+                    # 显示对话容器
+                    conversation_container = st.container()
 
+                    with st.spinner("正在调用Claude执行上传..."):
                         try:
-                            # 执行 /upload-feishu skill
+                            # 使用claude_executor执行
+                            executor_path = os.path.join(work_dir, "web_ui/claude_executor.py")
+
                             result = subprocess.run(
-                                [claude_cmd, "skill", "upload-feishu"],
+                                ["python3", executor_path, "upload-feishu"],
                                 cwd=work_dir,
                                 capture_output=True,
                                 text=True,
@@ -495,22 +508,49 @@ with tab4:
                             )
 
                             if result.returncode == 0:
-                                st.success("✅ Claude上传完成！")
-                                st.text_area("输出", result.stdout, height=400)
+                                # 解析结果
+                                try:
+                                    result_data = json.loads(result.stdout)
 
-                                # 检查是否有生成的文档链接
-                                if "https://my.feishu.cn/docx/" in result.stdout:
-                                    st.balloons()
-                                    st.success("🎉 文档已上传到飞书！")
+                                    if result_data.get("success"):
+                                        st.success("✅ Claude上传完成！")
+
+                                        # 显示输出
+                                        output = result_data.get("output", "")
+                                        if "https://my.feishu.cn/docx/" in output:
+                                            st.balloons()
+                                            st.success("🎉 文档已上传到飞书！")
+
+                                        # Debug模式：显示对话
+                                        if show_debug:
+                                            with st.expander("🐛 Claude对话记录", expanded=True):
+                                                for msg in result_data.get("conversation", []):
+                                                    if msg["role"] == "user":
+                                                        st.markdown(f"**👤 User**: {msg['content']}")
+                                                    else:
+                                                        st.markdown(f"**🤖 Claude**:")
+                                                        st.text_area(
+                                                            "",
+                                                            msg['content'],
+                                                            height=200,
+                                                            key=f"claude_output_{msg['timestamp']}"
+                                                        )
+                                    else:
+                                        st.error("❌ 上传失败")
+                                        st.text(result_data.get("error", "未知错误"))
+
+                                except json.JSONDecodeError:
+                                    # 如果不是JSON，直接显示输出
+                                    st.warning("⚠️ 输出格式异常")
+                                    st.text_area("原始输出", result.stdout, height=300)
                             else:
-                                st.error("❌ 上传失败")
+                                st.error("❌ 执行失败")
                                 st.text_area("错误", result.stderr, height=300)
 
                         except subprocess.TimeoutExpired:
                             st.error("⏱️ 执行超时（超过10分钟）")
                         except Exception as e:
-                            st.error(f"❌ 调用Claude失败: {e}")
-                            st.info("请确保Claude Code已安装且在PATH中")
+                            st.error(f"❌ 错误: {e}")
 
             st.markdown("---")
 
@@ -596,13 +636,18 @@ with tab5:
                 skill_args = f'-keywords "{keywords_str}" -dir {comp_target_dir}'
 
                 try:
+                    # 创建新环境（unset CLAUDECODE）
+                    env = os.environ.copy()
+                    env.pop('CLAUDECODE', None)
+
                     # 执行 /task_comp skill
                     result = subprocess.run(
                         [claude_cmd, "skill", "task_comp", skill_args],
                         cwd=work_dir,
                         capture_output=True,
                         text=True,
-                        timeout=1800
+                        timeout=1800,
+                        env=env
                     )
 
                     if result.returncode == 0:
