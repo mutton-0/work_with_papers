@@ -103,11 +103,12 @@ with st.sidebar:
         )
 
 # 主界面 - Tabs
-tab1, tab2, tab3, tab4, tab5 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "📄 论文分析 (task_auto)",
     "📊 任务追踪 (task1/2/3)",
+    "🔍 智能搜索 (search)",
     "☁️ 飞书上传",
-    "🔍 对比分析",
+    "📊 对比分析 (task_comp)",
     "📈 状态查看"
 ])
 
@@ -328,9 +329,78 @@ with tab2:
                 st.text_area("错误信息", result.stderr, height=400)
 
 # ================================
-# Tab 3: 飞书上传
+# Tab 3: 智能搜索
 # ================================
 with tab3:
+    st.header("🔍 智能搜索 (search)")
+    st.markdown("基于父子关键词结构进行智能文献搜索，支持联网搜索和知识库关联")
+
+    st.info("💡 **搜索格式**：`{父关键词:{子关键词1,子关键词2}}`")
+
+    # 搜索输入
+    search_example = "{vla:{sim2real,simulation gap}}"
+    search_input = st.text_area(
+        "🔑 搜索关键词结构",
+        height=100,
+        value=search_example,
+        help="格式：{父关键词:{子关键词1,子关键词2}, ...}"
+    )
+
+    col_s1, col_s2, col_s3 = st.columns(3)
+
+    with col_s1:
+        date_from = st.selectbox(
+            "📅 起始年份",
+            [2026, 2025, 2024, 2023, 2022],
+            index=1,
+            help="搜索该年份至今的文献"
+        )
+
+    with col_s2:
+        paper_num = st.slider(
+            "📚 每个父级搜索数量",
+            min_value=3,
+            max_value=15,
+            value=6,
+            help="每个父关键词搜索的论文数"
+        )
+
+    with col_s3:
+        enable_next_skills = st.checkbox(
+            "🔗 链式调用",
+            value=False,
+            help="搜索完成后自动调用task_auto分析"
+        )
+
+    if st.button("🔍 开始搜索", type="primary", use_container_width=True):
+        if not search_input.strip():
+            st.error("请输入搜索关键词")
+        else:
+            # 构建命令
+            cmd_parts = [f'/search {search_input}']
+            cmd_parts.append(f'-date_from {date_from}')
+            cmd_parts.append(f'-paper_num {paper_num}')
+
+            if enable_next_skills:
+                cmd_parts.append('-next_skills {task_auto}')
+
+            cmd = ' '.join(cmd_parts)
+
+            st.code(cmd, language="bash")
+            st.info("📝 请在Claude Code中执行以上命令")
+
+            st.markdown("""
+            **说明**：
+            - `/search` skill需要Claude执行联网搜索
+            - 会生成搜索报告和元数据
+            - 如启用链式调用，会自动分析找到的论文
+            - 结果保存到：`search_{keywords}_{timestamp}/`
+            """)
+
+# ================================
+# Tab 4: 飞书上传
+# ================================
+with tab4:
     st.header("☁️ 飞书上传")
     st.markdown("管理上传队列，批量上传文档到飞书云文档")
 
@@ -367,65 +437,102 @@ with tab3:
 
             st.markdown("---")
 
-            # 一键上传到飞书
-            if st.button("📤 一键上传到飞书", type="primary", use_container_width=True):
-                if not feishu_enabled:
-                    st.error("请先在侧边栏启用飞书配置")
-                else:
-                    uploaded_docs = []
+            st.markdown("---")
 
-                    for task in queue:
-                        if task.get('status') != 'pending':
-                            continue
+            col_method1, col_method2 = st.columns(2)
 
-                        with st.spinner(f"正在上传 {task['doc_name']}..."):
-                            # 1. 读取MD文件
-                            md_path = os.path.join(work_dir, task['file_path'])
+            with col_method1:
+                if st.button("📋 准备上传（生成HTML）", use_container_width=True):
+                    # 批量准备文件
+                    with st.spinner("正在准备上传文件..."):
+                        result = subprocess.run(
+                            "python3 .claude/skills/upload-feishu/batch_prepare.py --limit 10",
+                            shell=True,
+                            cwd=work_dir,
+                            capture_output=True,
+                            text=True
+                        )
 
-                            # 检查是否是feishu.md
-                            if not md_path.endswith('_feishu.md'):
-                                # 查找对应的_feishu.md
-                                base_path = md_path.replace('.md', '_feishu.md')
-                                if os.path.exists(base_path):
-                                    md_path = base_path
-                                else:
-                                    st.warning(f"⚠️ 未找到 {task['doc_name']}_feishu.md，跳过")
-                                    continue
+                        if result.returncode == 0:
+                            st.success("✅ 准备完成！")
+                            st.text(result.stdout)
+                            st.info("📝 HTML文件已生成，请使用Claude Code执行 /upload-feishu 完成上传")
+                        else:
+                            st.error("❌ 准备失败")
+                            st.text(result.stderr)
 
-                            if not os.path.exists(md_path):
-                                st.error(f"❌ 文件不存在: {md_path}")
+            with col_method2:
+                if st.button("🤖 使用Claude上传", type="primary", use_container_width=True):
+                    st.info("请在Claude Code终端中执行：")
+                    st.code("/upload-feishu", language="bash")
+                    st.markdown("""
+                    **说明**：
+                    - Claude会自动提取Figure
+                    - 生成飞书MD
+                    - 调用MCP API上传
+                    - 添加权限并发送通知
+                    """)
+
+            st.markdown("---")
+
+            # REST API方式（需要配置）
+            with st.expander("🔧 REST API方式（需配置app_id）"):
+                if st.button("📤 直接上传（REST API）", use_container_width=True):
+                    if not feishu_enabled:
+                        st.error("请先在侧边栏启用飞书配置")
+                    else:
+                        uploaded_docs = []
+
+                        for task in queue:
+                            if task.get('status') != 'pending':
                                 continue
 
-                            with open(md_path, 'r', encoding='utf-8') as f:
-                                md_content = f.read()
+                            with st.spinner(f"正在上传 {task['doc_name']}..."):
+                                # 1. 读取MD文件（优先使用_feishu.md，否则使用原文件）
+                                md_path = os.path.join(work_dir, task['file_path'])
 
-                            # 2. 调用飞书API上传
-                            feishu_client = get_feishu_client()
+                                # 尝试查找_feishu.md版本
+                                feishu_md_path = md_path.replace('.md', '_feishu.md')
 
-                            if not feishu_client or not feishu_client.tenant_access_token:
-                                st.error("❌ 飞书API未配置，请在config.json中配置app_id和app_secret")
-                                st.info("或使用Claude Code的MCP方式上传")
-                                break
+                                if os.path.exists(feishu_md_path):
+                                    md_path = feishu_md_path
+                                    st.info(f"📄 使用飞书版本: {os.path.basename(feishu_md_path)}")
+                                elif os.path.exists(md_path):
+                                    st.info(f"📄 使用原始文件: {os.path.basename(md_path)}")
+                                else:
+                                    st.warning(f"⚠️ 文件不存在，跳过")
+                                    continue
 
-                            result = feishu_client.import_markdown(task['doc_name'], md_content)
+                                with open(md_path, 'r', encoding='utf-8') as f:
+                                    md_content = f.read()
 
-                            if result['success']:
-                                doc_url = result['url']
-                                doc_token = result['token']
+                                # 2. 调用飞书API上传
+                                feishu_client = get_feishu_client()
 
-                                # 3. 添加权限
-                                feishu_client.add_permission(doc_token, open_id, "full_access")
+                                if not feishu_client or not feishu_client.tenant_access_token:
+                                    st.error("❌ 飞书API未配置，请在config.json中配置app_id和app_secret")
+                                    st.info("或使用Claude Code的MCP方式上传")
+                                    break
 
-                                # 记录
-                                uploaded_docs.append({
-                                    'doc_name': task['doc_name'],
-                                    'url': doc_url
-                                })
+                                result = feishu_client.import_markdown(task['doc_name'], md_content)
 
-                                st.success(f"✅ {task['doc_name']} 已上传")
-                                st.markdown(f"[查看文档]({doc_url})")
-                            else:
-                                st.error(f"❌ 上传失败: {result.get('error')}")
+                                if result['success']:
+                                    doc_url = result['url']
+                                    doc_token = result['token']
+
+                                    # 3. 添加权限
+                                    feishu_client.add_permission(doc_token, open_id, "full_access")
+
+                                    # 记录
+                                    uploaded_docs.append({
+                                        'doc_name': task['doc_name'],
+                                        'url': doc_url
+                                    })
+
+                                    st.success(f"✅ {task['doc_name']} 已上传")
+                                    st.markdown(f"[查看文档]({doc_url})")
+                                else:
+                                    st.error(f"❌ 上传失败: {result.get('error')}")
 
                     # 4. 发送飞书通知
                     if uploaded_docs and feishu_enabled:
@@ -493,9 +600,9 @@ with tab3:
             st.rerun()
 
 # ================================
-# Tab 4: 对比分析
+# Tab 5: 对比分析
 # ================================
-with tab4:
+with tab5:
     st.header("🔍 对比分析 (task_comp)")
     st.markdown("输入技术关键词，联网搜索并生成对比分析")
 
@@ -566,9 +673,9 @@ with tab4:
                     st.error(f"❌ 错误: {e}")
 
 # ================================
-# Tab 5: 状态查看
+# Tab 6: 状态查看
 # ================================
-with tab5:
+with tab6:
     st.header("📈 状态查看")
 
     if st.button("🔄 刷新状态"):

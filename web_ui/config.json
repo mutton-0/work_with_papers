@@ -8,8 +8,8 @@
   "feishu": {
     "enabled": true,
     "open_id": "ou_58d0096798aaa99071c5ba494c10f721",
-    "app_id": "",
-    "app_secret": "",
-    "_comment": "app_id和app_secret从飞书开放平台获取，用于一键上传功能"
+    "app_id": "cli_a92800e1683a1cc9",
+    "app_secret": "hIo4hrp5ICM4XnyDFuWk2eOzHGYSVI43",
+    "_comment": "已配置飞书应用凭证"
   }
 }
