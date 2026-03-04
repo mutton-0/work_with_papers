@@ -742,10 +742,28 @@ $$\mathcal{L}=\mathcal{L}_{cls}+\lambda\mathcal{L}_{reg}$$
 - 总计每篇论文约 2-4 张截图
 
 **工作流程**：
-1. 第一遍阅读：标记关键图表、公式、参考文献的页码
-2. 第二遍处理：使用 Read 工具提取这些页面
-3. 第三遍嵌入：在生成 MD/HTML 时嵌入截图
-4. 第四遍检查：确保所有截图清晰、说明完整
+1. 第一遍阅读PDF：标记论文中的关键Figure（带有"Figure X:"标注的）
+2. 使用 `extract_key_figures.py` 自动提取这些Figure到 `analysis/figures/` 目录
+3. 在生成 after_read_paper.md 时，**必须**在对应章节添加figure引用
+4. 第四遍检查：确保所有截图清晰、MD中引用正确
+
+**Figure引用规则**：
+- 在"模型架构"章节开头必须引用主要的Framework图（通常是Figure 2）
+- 在"实验结果"章节引用性能对比图和结果图
+- 每个figure引用格式：`![Figure X: 描述](figures/figureX.png)`
+- 必须添加中文图注说明（用斜体）
+
+**示例**：
+```markdown
+## 2. 模型架构
+
+### 2.1 整体框架
+
+![Figure 2: Framework架构](figures/figure2.png)
+*图2：TRANSIC的整体框架，包含Teacher Policy、Student Policy和Residual Policy三个阶段*
+
+TRANSIC 采用分层训练策略...
+```
 
 #### 语言要求：必须使用中文
 
@@ -789,6 +807,27 @@ $$\mathcal{L}=\mathcal{L}_{cls}+\lambda\mathcal{L}_{reg}$$
 - ✅ 正确语法：`-->` (实线), `-.->` (虚线), `==>` (粗箭头)
 - ❌ 错误语法：`→`, `-.→`, `-->→` (会导致 Mermaid 渲染失败)
 - 历史问题：2025-02-27 发现 36 个 HTML 文件使用了 Unicode 箭头导致语法错误
+
+**⚠️ 生成HTML后必须检查（强制执行）**：
+
+在生成 `analyse.html` 后，**必须**执行以下检查：
+
+```bash
+# 检查是否包含Unicode箭头
+grep -n "→\|←\|↓\|↑" <生成的HTML文件>
+
+# 如果发现Unicode箭头，自动修复：
+sed -i '' 's/→/-->/g' <生成的HTML文件>
+sed -i '' 's/←/<--/g' <生成的HTML文件>
+sed -i '' 's/↓/-->/g' <生成的HTML文件>
+sed -i '' 's/↑/-->/g' <生成的HTML文件>
+```
+
+**检查清单**：
+- [ ] 在生成HTML后立即检查Unicode箭头
+- [ ] 如果发现，自动修复（sed替换）
+- [ ] 重新检查确认无Unicode箭头
+- [ ] 在浏览器中打开HTML验证Mermaid正常渲染
 
 #### 主 Agent 的验证职责
 
