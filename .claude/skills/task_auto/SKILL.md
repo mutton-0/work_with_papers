@@ -36,6 +36,9 @@ bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir>
 
 # 启用横向比较分析
 bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -comp
+
+# 启用飞书自动上传
+bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -upload
 ```
 
 **特点：**
@@ -44,6 +47,7 @@ bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -com
 - 支持花括号包裹链接列表
 - 自动截断过长的名称（限制 50 字符）
 - **支持 -comp 参数进行横向比较分析**
+- **支持 -upload 参数自动上传到飞书云文档** ⭐新增
 
 ### 方式 2: 交互式输入
 
@@ -570,6 +574,179 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 ✓ 标题匹配，继续分析...
 ```
 
+#### ⭐ 步骤 0.5：截图嵌入要求（重要新增）
+
+在生成分析文档时，**必须**包含原文的关键视觉元素截图，以便更好地结合原文理解：
+
+**1. 关键图表截图**
+
+**要求**：
+- 在 MD 和 HTML 中嵌入论文中引用的关键图表截图
+- 包括但不限于：模型架构图、实验结果图表、性能对比图、数据流程图、消融实验表
+- 截图应清晰可读，保留图注和标题
+- 在分析内容中引用这些图表时，嵌入对应的截图
+
+**实现方式**：
+```markdown
+## 2. 模型架构
+
+论文提出了以下架构（见图1）：
+
+![Figure 1: 模型整体架构](analysis/figures/figure1.png)
+*图1：模型整体架构图，展示了视觉编码器、语言模型和融合模块的连接关系*
+
+### 2.1 视觉编码器
+该架构使用 ViT-Large 作为视觉编码器，具体结构如下图所示：
+
+![Figure 2: 视觉编码器结构](analysis/figures/figure2.png)
+*图2：ViT-Large 编码器的详细结构，包含 24 层 Transformer*
+```
+
+**截图时机**：
+- 分析"模型架构"章节时：截取架构总览图、各模块详细结构图
+- 分析"实验结果"章节时：截取性能对比表、结果曲线图、可视化示例
+- 分析"消融实验"章节时：截取消融实验结果表、关键组件影响图
+
+**2. 关键公式截图**
+
+**要求**：
+- 对于论文中的核心数学公式，除了使用 LaTeX 表示，还应截取原文公式图片
+- 特别是复杂的、多行的、或包含特殊符号的公式
+- 帮助读者对照原文验证公式的准确性
+
+**实现方式**：
+```markdown
+## 3. 训练目标
+
+论文使用以下损失函数：
+
+$$\mathcal{L}=\mathcal{L}_{cls}+\lambda\mathcal{L}_{reg}$$
+
+原文公式截图如下：
+
+![公式1：损失函数](analysis/figures/equation1.png)
+*原文公式(1)：完整的损失函数定义*
+
+其中：
+- $\mathcal{L}_{cls}$: 分类损失
+- $\mathcal{L}_{reg}$: 回归损失
+- $\lambda$: 平衡系数（论文中设为 0.5）
+```
+
+**截图时机**：
+- 核心创新的数学公式（损失函数、注意力机制、优化目标）
+- 复杂的多行公式（条件概率、积分、求和）
+- 包含特殊符号或自定义符号的公式
+
+**3. 关键参考文献截图**
+
+**要求**：
+- 在分析中提到重要的参考文献时，截取原文参考文献列表中的对应条目
+- 特别是对于：
+  - 论文的主要 baseline 方法
+  - 使用的预训练模型来源
+  - 引用的数据集论文
+  - 技术路线的前序工作
+
+**实现方式**：
+```markdown
+## 7. 相关工作
+
+论文基于以下重要工作进行改进：
+
+### 7.1 视觉编码器
+论文使用了 ViT (Vision Transformer) [12] 作为视觉编码器。
+
+![参考文献[12]](analysis/figures/reference1.png)
+*参考文献[12]: Dosovitskiy et al., "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale", ICLR 2021*
+
+### 7.2 多模态融合
+论文采用了类似 CLIP [23] 的对比学习方法。
+
+![参考文献[23]](analysis/figures/reference2.png)
+*参考文献[23]: Radford et al., "Learning Transferable Visual Models from Natural Language Supervision", ICML 2021*
+```
+
+**截图时机**：
+- 分析"相关工作"章节时
+- 提到重要 baseline 方法时
+- 引用核心技术来源时
+- 讨论数据集和预训练模型时
+
+**4. 截图技术细节**
+
+**推荐方法**：
+- 使用 Read 工具的 `pages` 参数精确读取包含图表的页面
+- 提取图表区域（可以使用 PDF 渲染工具或直接截图）
+- 将图片保存到 `analysis/figures/` 目录
+- 在 Markdown 中使用相对路径引用图片
+- HTML 中使用 `<img>` 标签嵌入
+
+**存储路径**：
+```
+<task_dir>/<论文目录>/analysis/
+├── <论文名>.md          # 包含截图的阅读笔记
+├── <论文名>.html        # 包含截图的架构图
+└── figures/             # 存放截图（新增）
+    ├── figure1.png      # 模型架构图
+    ├── figure2.png      # 实验结果图
+    ├── table1.png       # 性能对比表
+    ├── equation1.png    # 核心公式
+    ├── equation2.png    # 训练目标
+    ├── reference1.png   # 参考文献1
+    └── reference2.png   # 参考文献2
+```
+
+**命名规范**：
+- 图表：`figure{n}.png` 或 `table{n}.png`（n 为图表编号）
+- 公式：`equation{n}.png`（n 为公式编号）
+- 参考文献：`reference{n}.png`（n 为引用编号）
+- 使用 PNG 格式，确保清晰度
+
+**5. 质量标准**
+
+**截图要求**：
+- ✅ 清晰度高，文字可读（DPI ≥ 150）
+- ✅ 保留完整的图注和标题
+- ✅ 裁剪适当，去除多余空白但保留必要边距
+- ✅ 在文档中添加说明性文字（caption）
+- ✅ 标注图表来源（页码、图号）
+
+**嵌入要求**：
+- ✅ MD 和 HTML 都需要包含截图
+- ✅ 截图位置合理，与分析内容对应
+- ✅ 提供图片说明文字（使用斜体或引用格式）
+- ✅ 对于复杂图表，提供必要的解读说明
+- ✅ 图表编号与原文保持一致
+
+**避免问题**：
+- ❌ 不要截取模糊不清的图片
+- ❌ 不要遗漏重要的图注信息
+- ❌ 不要在分析中引用但不提供截图
+- ❌ 不要使用过大的图片（单张图片 < 2MB）
+- ❌ 不要截取包含版权水印的图片（如果是官方 PDF 则无妨）
+
+**6. 实施建议**
+
+**对于 after_read_paper.md**：
+- 每个主要章节至少包含 1-2 张关键图表截图
+- "模型架构"章节：2-3 张架构图
+- "实验结果"章节：2-4 张结果图/表
+- "相关工作"章节：2-3 张参考文献截图
+- 总计每篇论文约 8-12 张截图
+
+**对于 analyse.html**：
+- 在 HTML 流程图的说明部分嵌入原文架构图
+- 对比 Mermaid 流程图与原文架构图的异同
+- 在关键节点旁边显示原文细节截图
+- 总计每篇论文约 2-4 张截图
+
+**工作流程**：
+1. 第一遍阅读：标记关键图表、公式、参考文献的页码
+2. 第二遍处理：使用 Read 工具提取这些页面
+3. 第三遍嵌入：在生成 MD/HTML 时嵌入截图
+4. 第四遍检查：确保所有截图清晰、说明完整
+
 #### 语言要求：必须使用中文
 
 **重要**: 生成的 `after_read_paper.md` 阅读笔记**必须使用中文**撰写。
@@ -806,6 +983,197 @@ v-jepa_comps/
 - ✅ 完整阅读理解（非快速提取）
 - ✅ 知识库深度整合（20-30个资源）
 - ✅ 兼顾深度和效率
+
+## 飞书云文档自动上传（-upload 参数）⭐新功能
+
+### 功能说明
+
+当使用 `-upload` 参数时，task_auto 将在完成论文分析后，自动将生成的 md 和 html 文件上传到飞书云文档，并创建与本地路径对应的文档结构。
+
+### 使用方式
+
+```bash
+# 基础用法：分析+上传
+/task_auto -link {url1,url2,url3} -dir task_1_vla -upload
+
+# 组合用法：对比+上传
+/task_auto -link {url1,url2,url3} -dir task_1_vla -comp -upload
+```
+
+### 执行流程
+
+#### 阶段 1：论文分析（同常规流程）
+
+1. 下载论文 PDF
+2. 生成阅读笔记（md）
+3. 生成架构流程图（html）
+4. 可选：生成横向对比文档（-comp）
+
+#### 阶段 2：飞书上传
+
+1. **扫描生成的文件**：
+   - 自动识别 `analysis/` 目录下的 md 和 html 文件
+   - 添加到上传队列（`.feishu_upload_queue.json`）
+
+2. **创建文档结构**：
+   在飞书个人文档中创建与本地路径对应的文档结构
+
+   **示例**：本地路径 `work_with_paper/task_1_vla/No1_InternVL3-78B/analysis/InternVL3-78B.md`
+
+   飞书结构：
+   ```
+   个人文档/
+   └── work_with_paper/              # 根文档
+       └── task_1_vla/               # 子文档
+           └── No1_InternVL3-78B/    # 子文档
+               └── analysis/          # 子文档
+                   └── InternVL3-78B  # 最终文档（md内容）
+   ```
+
+3. **上传文件内容**：
+   - MD 文件：直接上传 Markdown 内容
+   - HTML 文件：转换为 Markdown code block 或创建独立文档
+
+4. **记录上传结果**：
+   - 保存飞书文档链接到 `.feishu_upload_log.json`
+   - 记录上传时间和状态
+   - 支持查看上传历史
+
+### 输出文件
+
+#### .feishu_upload_queue.json - 上传队列
+
+记录待上传的文件列表：
+```json
+[
+  {
+    "id": 1,
+    "file_path": "task_1_vla/InternVL3/analysis/InternVL3.md",
+    "doc_path": "work_with_paper/task_1_vla/InternVL3/analysis",
+    "doc_name": "InternVL3",
+    "file_type": "md",
+    "status": "pending",
+    "added_at": "2026-02-28T10:00:00",
+    "uploaded_at": null,
+    "feishu_url": null
+  }
+]
+```
+
+#### .feishu_upload_log.json - 上传日志
+
+记录已上传的文档信息：
+```json
+[
+  {
+    "id": 1,
+    "file_path": "task_1_vla/InternVL3/analysis/InternVL3.md",
+    "doc_name": "InternVL3",
+    "feishu_url": "https://my.feishu.cn/docx/xxx",
+    "uploaded_at": "2026-02-28T10:05:00",
+    "status": "completed"
+  }
+]
+```
+
+### 管理上传队列
+
+可以使用 Python 脚本手动管理上传队列：
+
+```bash
+# 查看上传队列
+python scripts/feishu_uploader.py show
+
+# 添加单个文件到队列
+python scripts/feishu_uploader.py add task_1_vla/InternVL3/analysis/InternVL3.md
+
+# 扫描整个目录并添加到队列
+python scripts/feishu_uploader.py scan task_1_vla
+
+# 清空上传队列
+python scripts/feishu_uploader.py clear
+```
+
+### Claude Code 处理上传队列
+
+当检测到上传队列文件（`.feishu_upload_queue.json`）存在时，Claude Code 会：
+
+1. 读取队列中的待上传文件
+2. 逐个使用飞书 MCP 工具上传
+3. 更新上传状态和飞书链接
+4. 生成上传报告
+
+**手动触发上传**（在队列文件存在时）：
+```
+用户: "上传队列中的文件到飞书"
+Claude: [读取队列 → 逐个上传 → 更新状态]
+```
+
+### 使用示例
+
+#### 示例 1: 单次分析+上传
+
+```bash
+/task_auto -link {https://arxiv.org/abs/2312.14238} -dir task_1_vla -upload
+
+# 流程：
+# 1. 下载论文 → task_1_vla/InternVL3/download_ref/2312.14238.pdf
+# 2. 生成分析 → task_1_vla/InternVL3/analysis/InternVL3.md
+# 3. 生成流程图 → task_1_vla/InternVL3/analysis/InternVL3.html
+# 4. 上传到飞书 → 个人文档/work_with_paper/task_1_vla/InternVL3/analysis/InternVL3
+# 5. 记录链接 → .feishu_upload_log.json
+```
+
+#### 示例 2: 批量对比+上传
+
+```bash
+/task_auto -link {url1,url2,url3} -dir task_1_vla -comp -upload
+
+# 流程：
+# 1. 分析 3 篇论文（生成各自的 md/html）
+# 2. 生成横向对比文档 compare.md
+# 3. 上传所有文件到飞书（包括对比文档）
+# 4. 飞书结构：
+#    work_with_paper/task_1_vla/
+#    ├── InternVL3/analysis/InternVL3 (文档)
+#    ├── CLIP/analysis/CLIP (文档)
+#    ├── DINOv2/analysis/DINOv2 (文档)
+#    └── compare (对比文档)
+```
+
+#### 示例 3: 仅上传（不重新分析）
+
+如果已经有分析文件，只想上传：
+
+```bash
+# 添加到上传队列
+python scripts/feishu_uploader.py scan task_1_vla
+
+# 然后通知 Claude Code
+用户: "上传队列中的文件到飞书"
+Claude: [执行上传]
+```
+
+### 注意事项
+
+1. **飞书授权**：首次使用需要完成飞书 OAuth 授权
+2. **文档权限**：上传的文档默认为私有，可在飞书中手动设置共享
+3. **路径映射**：本地路径会原样映射到飞书文档结构
+4. **重复上传**：相同路径的文档会创建新版本，不会覆盖旧文档
+5. **上传限制**：单个文档大小不超过 20MB（Markdown 通常不会超过）
+
+### 适用场景
+
+✅ **推荐使用 -upload**：
+- 需要在飞书中查看和分享论文分析
+- 团队协作需要统一的文档管理
+- 需要在移动端查看分析结果
+- 定期追踪论文进展并归档
+
+❌ **不推荐使用**：
+- 仅本地使用，不需要云端备份
+- 分析文件包含敏感信息
+- 网络环境不稳定
 
 ## 参考知识库
 
