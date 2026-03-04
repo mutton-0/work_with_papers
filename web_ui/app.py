@@ -1,0 +1,514 @@
+#!/usr/bin/env python3
+"""
+VLA论文分析平台 Web UI
+基于Streamlit构建，提供友好的交互界面
+
+运行：
+    streamlit run web_ui/app.py --server.port 8502
+"""
+
+import streamlit as st
+import subprocess
+import os
+import json
+from pathlib import Path
+from datetime import datetime
+
+# 设置页面配置
+st.set_page_config(
+    page_title="📚 VLA论文分析平台",
+    page_icon="🤖",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# 标题
+st.title("🤖 VLA论文分析平台")
+st.markdown("欢迎使用VLA与Encoder前沿进展追踪工具！本工具可自动下载论文、生成分析、提取Figure并上传到飞书。")
+
+# 侧边栏
+with st.sidebar:
+    st.header("⚙️ 配置")
+
+    # 工作目录
+    work_dir = st.text_input(
+        "工作目录",
+        value="/Users/mut/Documents/drl_sh/work_with_paper",
+        help="项目根目录路径"
+    )
+
+    st.markdown("---")
+
+    # 飞书配置
+    st.subheader("📤 飞书配置")
+    feishu_enabled = st.checkbox("启用飞书通知", value=True)
+
+    if feishu_enabled:
+        open_id = st.text_input(
+            "Open ID",
+            value="ou_58d0096798aaa99071c5ba494c10f721",
+            help="你的飞书Open ID"
+        )
+
+# 主界面 - Tabs
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    "📄 论文分析 (task_auto)",
+    "📊 任务追踪 (task1/2/3)",
+    "☁️ 飞书上传",
+    "🔍 对比分析",
+    "📈 状态查看"
+])
+
+# ================================
+# Tab 1: task_auto
+# ================================
+with tab1:
+    st.header("📄 论文分析 (task_auto)")
+    st.markdown("输入arXiv链接或PDF URL，自动下载、提取Figure、生成分析。")
+
+    col1, col2 = st.columns([2, 1])
+
+    with col1:
+        # 输入链接
+        links_input = st.text_area(
+            "📎 PDF链接（支持多个，每行一个）",
+            height=150,
+            placeholder="https://arxiv.org/abs/2601.02456\nhttps://arxiv.org/abs/2312.14238\n...",
+            help="支持arXiv链接或直接PDF URL"
+        )
+
+    with col2:
+        # 目标目录
+        target_dir = st.selectbox(
+            "🎯 目标目录",
+            ["task_1_vla", "task_2_encoder", "task_3_train_process", "自定义"],
+            help="选择论文保存的目录"
+        )
+
+        if target_dir == "自定义":
+            target_dir = st.text_input("输入自定义目录名称")
+
+    st.markdown("---")
+
+    # 可选参数
+    st.subheader("⚙️ 可选参数")
+
+    col_opt1, col_opt2, col_opt3 = st.columns(3)
+
+    with col_opt1:
+        enable_comp = st.checkbox(
+            "📊 对比分析 (-comp)",
+            help="生成横向对比文档"
+        )
+
+        if enable_comp:
+            comp_mode = st.radio(
+                "对比模式",
+                ["完整分析+对比", "快速对比", "深度对比"],
+                help="选择对比深度"
+            )
+
+    with col_opt2:
+        enable_upload = st.checkbox(
+            "☁️ 上传飞书 (-upload)",
+            help="完成后自动上传到飞书"
+        )
+
+    with col_opt3:
+        dpi = st.slider(
+            "图片DPI",
+            min_value=100,
+            max_value=300,
+            value=200,
+            step=50,
+            help="截图分辨率"
+        )
+
+    st.markdown("---")
+
+    # 执行按钮
+    if st.button("🚀 开始分析", type="primary", use_container_width=True):
+        if not links_input.strip():
+            st.error("请输入至少一个PDF链接")
+        else:
+            # 解析链接
+            links = [link.strip() for link in links_input.split('\n') if link.strip()]
+
+            # 构建命令
+            links_str = ','.join(links)
+            cmd = f"bash scripts/run_task_auto_simple.sh -link {{{links_str}}} -dir {target_dir}"
+
+            # 添加参数
+            if enable_comp:
+                if comp_mode == "快速对比":
+                    cmd += " -only-comp"
+                elif comp_mode == "深度对比":
+                    cmd += " -comp-deep-only"
+                else:
+                    cmd += " -comp"
+
+            if enable_upload:
+                cmd += " -upload"
+
+            # 显示命令
+            st.code(cmd, language="bash")
+
+            # 执行
+            with st.spinner("正在处理..."):
+                try:
+                    result = subprocess.run(
+                        cmd,
+                        shell=True,
+                        cwd=work_dir,
+                        capture_output=True,
+                        text=True,
+                        timeout=3600
+                    )
+
+                    if result.returncode == 0:
+                        st.success("✅ 分析完成！")
+                        st.text_area("执行输出", result.stdout, height=300)
+                    else:
+                        st.error("❌ 执行失败")
+                        st.text_area("错误信息", result.stderr, height=300)
+
+                except subprocess.TimeoutExpired:
+                    st.error("⏱️ 执行超时（超过1小时）")
+                except Exception as e:
+                    st.error(f"❌ 执行错误: {e}")
+
+# ================================
+# Tab 2: 任务追踪
+# ================================
+with tab2:
+    st.header("📊 任务追踪")
+
+    col_task1, col_task2, col_task3 = st.columns(3)
+
+    with col_task1:
+        st.subheader("Task 1: VLA追踪")
+        st.markdown("追踪HuggingFace VLM排行榜Top 5模型")
+
+        if st.button("🚀 执行Task 1", use_container_width=True):
+            with st.spinner("正在执行Task 1..."):
+                result = subprocess.run(
+                    "bash run.sh task1",
+                    shell=True,
+                    cwd=work_dir,
+                    capture_output=True,
+                    text=True,
+                    timeout=3600
+                )
+
+                if result.returncode == 0:
+                    st.success("✅ Task 1完成")
+                    with st.expander("查看输出"):
+                        st.text(result.stdout)
+                else:
+                    st.error("❌ 执行失败")
+                    st.text(result.stderr)
+
+    with col_task2:
+        st.subheader("Task 2: Encoder追踪")
+        st.markdown("追踪主流Vision Encoder进展")
+
+        if st.button("🚀 执行Task 2", use_container_width=True):
+            with st.spinner("正在执行Task 2..."):
+                result = subprocess.run(
+                    "bash run.sh task2",
+                    shell=True,
+                    cwd=work_dir,
+                    capture_output=True,
+                    text=True,
+                    timeout=3600
+                )
+
+                if result.returncode == 0:
+                    st.success("✅ Task 2完成")
+                    with st.expander("查看输出"):
+                        st.text(result.stdout)
+                else:
+                    st.error("❌ 执行失败")
+                    st.text(result.stderr)
+
+    with col_task3:
+        st.subheader("Task 3: 训练流程追踪")
+        st.markdown("追踪大规模训练技术")
+
+        if st.button("🚀 执行Task 3", use_container_width=True):
+            with st.spinner("正在执行Task 3..."):
+                result = subprocess.run(
+                    "bash run.sh task3",
+                    shell=True,
+                    cwd=work_dir,
+                    capture_output=True,
+                    text=True,
+                    timeout=3600
+                )
+
+                if result.returncode == 0:
+                    st.success("✅ Task 3完成")
+                    with st.expander("查看输出"):
+                        st.text(result.stdout)
+                else:
+                    st.error("❌ 执行失败")
+                    st.text(result.stderr)
+
+    st.markdown("---")
+
+    # 执行全部
+    if st.button("🔥 执行所有任务", type="primary", use_container_width=True):
+        with st.spinner("正在执行所有任务..."):
+            result = subprocess.run(
+                "bash run.sh all",
+                shell=True,
+                cwd=work_dir,
+                capture_output=True,
+                text=True,
+                timeout=7200
+            )
+
+            if result.returncode == 0:
+                st.success("✅ 所有任务完成")
+                st.text_area("执行输出", result.stdout, height=400)
+            else:
+                st.error("❌ 执行失败")
+                st.text_area("错误信息", result.stderr, height=400)
+
+# ================================
+# Tab 3: 飞书上传
+# ================================
+with tab3:
+    st.header("☁️ 飞书上传")
+    st.markdown("管理上传队列，批量上传文档到飞书云文档")
+
+    # 查看队列
+    st.subheader("📋 上传队列")
+
+    queue_file = os.path.join(work_dir, ".feishu_upload_queue.json")
+
+    if os.path.exists(queue_file):
+        with open(queue_file, 'r', encoding='utf-8') as f:
+            queue = json.load(f)
+
+        if queue:
+            # 显示队列
+            for task in queue:
+                col_q1, col_q2, col_q3 = st.columns([3, 1, 1])
+
+                with col_q1:
+                    status_icon = {
+                        "pending": "⏳",
+                        "completed": "✅",
+                        "failed": "❌"
+                    }.get(task.get("status", "pending"), "❓")
+
+                    st.markdown(f"{status_icon} **{task['doc_name']}**")
+                    st.caption(task['file_path'])
+
+                with col_q2:
+                    st.caption(f"状态: {task.get('status', 'pending')}")
+
+                with col_q3:
+                    if task.get('feishu_url'):
+                        st.link_button("查看", task['feishu_url'])
+
+            st.markdown("---")
+
+            # 执行上传
+            if st.button("📤 执行上传", type="primary", use_container_width=True):
+                with st.spinner("正在上传到飞书..."):
+                    # 调用上传工作流程
+                    result = subprocess.run(
+                        "python3 .claude/skills/upload-feishu/batch_prepare.py",
+                        shell=True,
+                        cwd=work_dir,
+                        capture_output=True,
+                        text=True
+                    )
+
+                    if result.returncode == 0:
+                        st.success("✅ 准备完成！")
+                        st.info("📝 请按照提示手动导入到飞书，完成后返回记录文档链接")
+                        st.text(result.stdout)
+                    else:
+                        st.error("❌ 准备失败")
+                        st.text(result.stderr)
+        else:
+            st.info("📭 上传队列为空")
+    else:
+        st.info("📭 上传队列文件不存在")
+
+    st.markdown("---")
+
+    # 管理队列
+    st.subheader("🛠️ 队列管理")
+
+    col_m1, col_m2, col_m3 = st.columns(3)
+
+    with col_m1:
+        if st.button("🔄 刷新队列", use_container_width=True):
+            st.rerun()
+
+    with col_m2:
+        scan_dir = st.text_input("扫描目录", "task_1_vla")
+        if st.button("📁 扫描目录", use_container_width=True):
+            result = subprocess.run(
+                f"python3 scripts/feishu_uploader.py scan {scan_dir}",
+                shell=True,
+                cwd=work_dir,
+                capture_output=True,
+                text=True
+            )
+            st.info(result.stdout)
+            st.rerun()
+
+    with col_m3:
+        if st.button("🗑️ 清空队列", use_container_width=True):
+            result = subprocess.run(
+                "python3 scripts/feishu_uploader.py clear",
+                shell=True,
+                cwd=work_dir,
+                capture_output=True,
+                text=True
+            )
+            st.success("已清空")
+            st.rerun()
+
+# ================================
+# Tab 4: 对比分析
+# ================================
+with tab4:
+    st.header("🔍 对比分析 (task_comp)")
+    st.markdown("输入技术关键词，联网搜索并生成对比分析")
+
+    keywords_input = st.text_area(
+        "🔑 技术关键词（每行一个）",
+        height=150,
+        placeholder="ViT\nCLIP\nDINOv2\n...",
+        help="输入要对比的技术名称"
+    )
+
+    comp_target_dir = st.text_input("保存目录", "tech_comparison")
+
+    if st.button("🔍 开始对比分析", type="primary", use_container_width=True):
+        if not keywords_input.strip():
+            st.error("请输入至少一个关键词")
+        else:
+            keywords = [kw.strip() for kw in keywords_input.split('\n') if kw.strip()]
+            keywords_str = ','.join(keywords)
+
+            cmd = f"bash scripts/run_task_comp.sh -keywords {{{keywords_str}}} -dir {comp_target_dir}"
+
+            st.code(cmd, language="bash")
+
+            with st.spinner("正在分析..."):
+                try:
+                    result = subprocess.run(
+                        cmd,
+                        shell=True,
+                        cwd=work_dir,
+                        capture_output=True,
+                        text=True,
+                        timeout=1800
+                    )
+
+                    if result.returncode == 0:
+                        st.success("✅ 对比分析完成！")
+                        st.text_area("输出", result.stdout, height=300)
+                    else:
+                        st.error("❌ 执行失败")
+                        st.text(result.stderr)
+
+                except Exception as e:
+                    st.error(f"❌ 错误: {e}")
+
+# ================================
+# Tab 5: 状态查看
+# ================================
+with tab5:
+    st.header("📈 状态查看")
+
+    if st.button("🔄 刷新状态"):
+        st.rerun()
+
+    # 显示各task目录的状态
+    st.subheader("📊 Task状态")
+
+    for task_name in ["task_1_vla", "task_2_encoder", "task_3_train_process"]:
+        task_path = os.path.join(work_dir, task_name)
+
+        if os.path.exists(task_path):
+            # 统计论文数量
+            analysis_dirs = list(Path(task_path).glob("*/analysis"))
+            paper_count = len(analysis_dirs)
+
+            # 统计已完成的
+            completed = 0
+            for analysis_dir in analysis_dirs:
+                if (analysis_dir / "after_read_paper.md").exists():
+                    completed += 1
+
+            col_s1, col_s2, col_s3 = st.columns([2, 1, 1])
+
+            with col_s1:
+                st.markdown(f"**{task_name}**")
+
+            with col_s2:
+                st.metric("论文数", paper_count)
+
+            with col_s3:
+                st.metric("已完成", completed)
+        else:
+            st.info(f"{task_name} 目录不存在")
+
+    st.markdown("---")
+
+    # 最近的分析
+    st.subheader("📝 最近分析的论文")
+
+    # 查找最近修改的分析文件
+    analysis_files = []
+    for task_dir in ["task_1_vla", "task_2_encoder", "task_3_train_process"]:
+        task_path = Path(work_dir) / task_dir
+        if task_path.exists():
+            for md_file in task_path.glob("*/analysis/*.md"):
+                if md_file.name not in ['README.md', 'figures_index.md']:
+                    mtime = md_file.stat().st_mtime
+                    analysis_files.append({
+                        'file': md_file,
+                        'name': md_file.stem,
+                        'mtime': mtime,
+                        'task': task_dir
+                    })
+
+    # 排序并显示最近10个
+    analysis_files.sort(key=lambda x: x['mtime'], reverse=True)
+
+    for item in analysis_files[:10]:
+        col_r1, col_r2, col_r3 = st.columns([3, 1, 1])
+
+        with col_r1:
+            st.markdown(f"**{item['name']}**")
+            st.caption(f"{item['task']}")
+
+        with col_r2:
+            mtime_str = datetime.fromtimestamp(item['mtime']).strftime("%m-%d %H:%M")
+            st.caption(mtime_str)
+
+        with col_r3:
+            # 查看按钮
+            html_file = item['file'].parent / f"{item['name']}_with_images.html"
+            if html_file.exists():
+                if st.button("📄 查看", key=f"view_{item['name']}"):
+                    st.markdown(f"[打开HTML](file://{html_file})")
+
+# 页脚
+st.markdown("---")
+st.markdown("""
+<div style='text-align: center; color: #666; font-size: 0.9em;'>
+    <p>VLA论文分析平台 v1.0 |
+    <a href='https://github.com/OpenGVLab/work_with_paper' target='_blank'>GitHub</a> |
+    Powered by Claude Code</p>
+</div>
+""", unsafe_allow_html=True)
