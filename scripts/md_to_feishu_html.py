@@ -40,13 +40,18 @@ def image_to_base64(image_path):
 
 
 def convert_images_in_markdown(md_content, md_file_path):
-    """转换Markdown中的图片引用为Base64"""
+    """转换Markdown中的图片引用为Base64（只保留figure和table）"""
     md_dir = Path(md_file_path).parent
     pattern = r'!\[(.*?)\]\((.*?)\)'
 
     def replace_image(match):
         alt_text = match.group(1)
         image_path = match.group(2)
+
+        # 只处理figure和table，跳过equation和reference
+        if 'equation' in image_path.lower() or 'reference' in image_path.lower():
+            print(f"  ⏭️  跳过: {image_path}（不需要）")
+            return ""  # 删除这个图片引用
 
         # 跳过URL
         if image_path.startswith(('http://', 'https://', 'data:')):
@@ -60,13 +65,13 @@ def convert_images_in_markdown(md_content, md_file_path):
 
         if not abs_image_path.exists():
             print(f"  ⚠️  图片不存在: {image_path}")
-            return match.group(0)
+            return ""  # 删除不存在的图片引用
 
         # 检查大小
         size_mb = abs_image_path.stat().st_size / (1024 * 1024)
         if size_mb > 10:
             print(f"  ⚠️  图片过大 ({size_mb:.1f}MB): {image_path}")
-            return match.group(0)
+            return ""
 
         try:
             base64_data = image_to_base64(abs_image_path)
@@ -74,7 +79,7 @@ def convert_images_in_markdown(md_content, md_file_path):
             return f"![{alt_text}]({base64_data})"
         except Exception as e:
             print(f"  ❌ 失败: {image_path} - {e}")
-            return match.group(0)
+            return ""
 
     return re.sub(pattern, replace_image, md_content)
 
