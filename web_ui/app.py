@@ -11,8 +11,18 @@ import streamlit as st
 import subprocess
 import os
 import json
+import sys
 from pathlib import Path
 from datetime import datetime
+
+# 添加当前目录到Python路径
+sys.path.insert(0, str(Path(__file__).parent))
+
+# 导入飞书API
+try:
+    from feishu_api import get_feishu_client
+except ImportError:
+    get_feishu_client = None
 
 # 设置页面配置
 st.set_page_config(
@@ -22,6 +32,21 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+# 加载配置
+def load_config():
+    config_file = Path(__file__).parent / "config.json"
+    if config_file.exists():
+        with open(config_file, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    return {
+        "work_directories": {
+            "本地": "/Users/mut/Documents/drl_sh/work_with_paper"
+        },
+        "default_directory": "本地"
+    }
+
+config = load_config()
+
 # 标题
 st.title("🤖 VLA论文分析平台")
 st.markdown("欢迎使用VLA与Encoder前沿进展追踪工具！本工具可自动下载论文、生成分析、提取Figure并上传到飞书。")
@@ -30,12 +55,39 @@ st.markdown("欢迎使用VLA与Encoder前沿进展追踪工具！本工具可自
 with st.sidebar:
     st.header("⚙️ 配置")
 
-    # 工作目录
-    work_dir = st.text_input(
-        "工作目录",
-        value="/Users/mut/Documents/drl_sh/work_with_paper",
-        help="项目根目录路径"
+    # 从配置文件读取工作目录列表
+    work_dirs = config.get("work_directories", {})
+    dir_names = list(work_dirs.keys()) + ["自定义"]
+
+    # 选择工作目录
+    default_idx = 0
+    if config.get("default_directory") in dir_names:
+        default_idx = dir_names.index(config["default_directory"])
+
+    dir_choice = st.selectbox(
+        "选择工作目录",
+        dir_names,
+        index=default_idx,
+        help="选择要操作的目录（可在config.json中添加）"
     )
+
+    if dir_choice == "自定义":
+        work_dir = st.text_input(
+            "输入工作目录路径",
+            value="",
+            placeholder="/path/to/work_with_paper",
+            help="完整的绝对路径"
+        )
+    else:
+        work_dir = work_dirs[dir_choice]
+        st.info(f"📁 {work_dir}")
+
+    # 检查目录是否存在
+    if work_dir and os.path.exists(work_dir):
+        st.success("✅ 目录可访问")
+    elif work_dir:
+        st.warning("⚠️ 目录不存在或无法访问")
+        st.caption("提示：如果是远程目录，确保已挂载或有访问权限")
 
     st.markdown("---")
 
@@ -134,9 +186,9 @@ with tab1:
             # 解析链接
             links = [link.strip() for link in links_input.split('\n') if link.strip()]
 
-            # 构建命令
+            # 构建命令（用引号包裹链接列表）
             links_str = ','.join(links)
-            cmd = f"bash scripts/run_task_auto_simple.sh -link {{{links_str}}} -dir {target_dir}"
+            cmd = f'bash scripts/run_task_auto_simple.sh -link "{links_str}" -dir {target_dir}'
 
             # 添加参数
             if enable_comp:
@@ -315,25 +367,90 @@ with tab3:
 
             st.markdown("---")
 
-            # 执行上传
-            if st.button("📤 执行上传", type="primary", use_container_width=True):
-                with st.spinner("正在上传到飞书..."):
-                    # 调用上传工作流程
-                    result = subprocess.run(
-                        "python3 .claude/skills/upload-feishu/batch_prepare.py",
-                        shell=True,
-                        cwd=work_dir,
-                        capture_output=True,
-                        text=True
-                    )
+            # 一键上传到飞书
+            if st.button("📤 一键上传到飞书", type="primary", use_container_width=True):
+                if not feishu_enabled:
+                    st.error("请先在侧边栏启用飞书配置")
+                else:
+                    uploaded_docs = []
 
-                    if result.returncode == 0:
-                        st.success("✅ 准备完成！")
-                        st.info("📝 请按照提示手动导入到飞书，完成后返回记录文档链接")
-                        st.text(result.stdout)
+                    for task in queue:
+                        if task.get('status') != 'pending':
+                            continue
+
+                        with st.spinner(f"正在上传 {task['doc_name']}..."):
+                            # 1. 读取MD文件
+                            md_path = os.path.join(work_dir, task['file_path'])
+
+                            # 检查是否是feishu.md
+                            if not md_path.endswith('_feishu.md'):
+                                # 查找对应的_feishu.md
+                                base_path = md_path.replace('.md', '_feishu.md')
+                                if os.path.exists(base_path):
+                                    md_path = base_path
+                                else:
+                                    st.warning(f"⚠️ 未找到 {task['doc_name']}_feishu.md，跳过")
+                                    continue
+
+                            if not os.path.exists(md_path):
+                                st.error(f"❌ 文件不存在: {md_path}")
+                                continue
+
+                            with open(md_path, 'r', encoding='utf-8') as f:
+                                md_content = f.read()
+
+                            # 2. 调用飞书API上传
+                            feishu_client = get_feishu_client()
+
+                            if not feishu_client or not feishu_client.tenant_access_token:
+                                st.error("❌ 飞书API未配置，请在config.json中配置app_id和app_secret")
+                                st.info("或使用Claude Code的MCP方式上传")
+                                break
+
+                            result = feishu_client.import_markdown(task['doc_name'], md_content)
+
+                            if result['success']:
+                                doc_url = result['url']
+                                doc_token = result['token']
+
+                                # 3. 添加权限
+                                feishu_client.add_permission(doc_token, open_id, "full_access")
+
+                                # 记录
+                                uploaded_docs.append({
+                                    'doc_name': task['doc_name'],
+                                    'url': doc_url
+                                })
+
+                                st.success(f"✅ {task['doc_name']} 已上传")
+                                st.markdown(f"[查看文档]({doc_url})")
+                            else:
+                                st.error(f"❌ 上传失败: {result.get('error')}")
+
+                    # 4. 发送飞书通知
+                    if uploaded_docs and feishu_enabled:
+                        doc_list = "\n\n".join([
+                            f"**{i+1}. {doc['doc_name']}**\n[点击查看]({doc['url']})"
+                            for i, doc in enumerate(uploaded_docs)
+                        ])
+
+                        feishu_client = get_feishu_client()
+                        success = feishu_client.send_message(
+                            open_id,
+                            "📄 文档上传完成",
+                            f"**成功上传: {len(uploaded_docs)} 个文档**\n\n{doc_list}"
+                        )
+
+                        if success:
+                            st.success(f"📨 已发送飞书通知（{len(uploaded_docs)}个文档）")
+                        else:
+                            st.warning("⚠️ 通知发送失败，但文档已上传")
+
+                    if uploaded_docs:
+                        st.balloons()
+                        st.success(f"🎉 全部完成！共上传 {len(uploaded_docs)} 个文档")
                     else:
-                        st.error("❌ 准备失败")
-                        st.text(result.stderr)
+                        st.info("没有文档被上传")
         else:
             st.info("📭 上传队列为空")
     else:
@@ -396,13 +513,32 @@ with tab4:
             st.error("请输入至少一个关键词")
         else:
             keywords = [kw.strip() for kw in keywords_input.split('\n') if kw.strip()]
-            keywords_str = ','.join(keywords)
 
-            cmd = f"bash scripts/run_task_comp.sh -keywords {{{keywords_str}}} -dir {comp_target_dir}"
+            st.info("⚠️ task_comp需要Claude来执行实际的搜索和对比分析")
+            st.markdown("""
+            **请在终端中执行**：
+            ```bash
+            /task_comp -keywords "{}" -dir {}
+            ```
+
+            或者在Claude Code中输入上述命令。
+
+            **工作流程**：
+            1. 脚本创建目录结构 ✅（已完成）
+            2. Claude执行联网搜索（WebSearch）
+            3. Claude生成方法描述文档
+            4. Claude生成对比分析文档
+
+            **原因**：task_comp需要调用AI模型进行内容生成，无法通过Web UI直接触发。
+            """.format(','.join(keywords), comp_target_dir))
+
+            # 先执行准备工作
+            keywords_str = ','.join(keywords)
+            cmd = f'bash scripts/run_task_comp.sh -keywords "{keywords_str}" -dir {comp_target_dir}'
 
             st.code(cmd, language="bash")
 
-            with st.spinner("正在分析..."):
+            with st.spinner("准备目录结构..."):
                 try:
                     result = subprocess.run(
                         cmd,
@@ -410,14 +546,20 @@ with tab4:
                         cwd=work_dir,
                         capture_output=True,
                         text=True,
-                        timeout=1800
+                        timeout=30
                     )
 
                     if result.returncode == 0:
-                        st.success("✅ 对比分析完成！")
-                        st.text_area("输出", result.stdout, height=300)
+                        st.success("✅ 准备完成！")
+                        st.info(f"📁 输出目录已创建：{comp_target_dir}")
+
+                        # 显示输出
+                        with st.expander("查看准备输出"):
+                            st.text(result.stdout)
+
+                        st.warning("⚠️ 下一步：请在终端中运行 `/task_comp` 完成实际分析")
                     else:
-                        st.error("❌ 执行失败")
+                        st.error("❌ 准备失败")
                         st.text(result.stderr)
 
                 except Exception as e:

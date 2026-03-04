@@ -1,0 +1,15 @@
+{
+  "_comment": "VLA论文分析平台配置文件",
+  "work_directories": {
+    "本地": "/Users/mut/Documents/drl_sh/work_with_paper",
+    "远程电脑": "/path/to/remote/work_with_paper"
+  },
+  "default_directory": "本地",
+  "feishu": {
+    "enabled": true,
+    "open_id": "ou_58d0096798aaa99071c5ba494c10f721",
+    "app_id": "",
+    "app_secret": "",
+    "_comment": "app_id和app_secret从飞书开放平台获取，用于一键上传功能"
+  }
+}
