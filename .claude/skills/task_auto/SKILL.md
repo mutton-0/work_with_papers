@@ -757,24 +757,60 @@ analysis/figures/
 
 **⚠️ 生成HTML后必须检查（强制执行）**：
 
-在生成 `analyse.html` 后，**必须**执行以下检查：
+在生成 `analyse.html` 后，**必须**立即执行以下自动校验和修复：
 
 ```bash
-# 检查是否包含Unicode箭头
-grep -n "→\|←\|↓\|↑" <生成的HTML文件>
+# 步骤1：检查是否包含Unicode箭头
+UNICODE_COUNT=$(grep -c "→\|←\|↓\|↑" analyse.html || echo "0")
 
-# 如果发现Unicode箭头，自动修复：
-sed -i '' 's/→/-->/g' <生成的HTML文件>
-sed -i '' 's/←/<--/g' <生成的HTML文件>
-sed -i '' 's/↓/-->/g' <生成的HTML文件>
-sed -i '' 's/↑/-->/g' <生成的HTML文件>
+if [ "$UNICODE_COUNT" -gt 0 ]; then
+    echo "⚠️ 发现 $UNICODE_COUNT 个Unicode箭头，自动修复中..."
+
+    # 步骤2：自动修复
+    sed -i '' 's/→/-->/g' analyse.html
+    sed -i '' 's/←/<--/g' analyse.html
+    sed -i '' 's/↓/-->/g' analyse.html
+    sed -i '' 's/↑/-->/g' analyse.html
+
+    echo "✅ Unicode箭头已修复"
+
+    # 步骤3：验证修复结果
+    REMAINING=$(grep -c "→\|←\|↓\|↑" analyse.html || echo "0")
+
+    if [ "$REMAINING" -eq 0 ]; then
+        echo "✅ 验证通过：无Unicode箭头"
+    else
+        echo "❌ 警告：仍有 $REMAINING 个Unicode箭头"
+    fi
+else
+    echo "✅ analyse.html无Unicode箭头，无需修复"
+fi
 ```
 
-**检查清单**：
-- [ ] 在生成HTML后立即检查Unicode箭头
-- [ ] 如果发现，自动修复（sed替换）
-- [ ] 重新检查确认无Unicode箭头
-- [ ] 在浏览器中打开HTML验证Mermaid正常渲染
+**集成到生成流程**：
+
+在调用subagent或生成analyse.html后，立即执行：
+
+```bash
+# 生成analyse.html
+[subagent生成HTML]
+
+# 自动校验和修复（强制执行）
+bash scripts/validate_html.sh sim2real_1/DriveVLA-W0/analysis/analyse.html
+
+# 或直接执行sed命令
+sed -i '' 's/→/-->/g' sim2real_1/DriveVLA-W0/analysis/analyse.html
+sed -i '' 's/←/<--/g' sim2real_1/DriveVLA-W0/analysis/analyse.html
+
+# 验证Mermaid可用
+open sim2real_1/DriveVLA-W0/analysis/analyse.html
+```
+
+**检查清单**（每次生成analyse.html后）：
+- [x] 生成HTML后立即检查Unicode箭头
+- [x] 发现则自动修复（sed替换）
+- [x] 重新检查确认无Unicode箭头
+- [ ] 在浏览器中打开验证Mermaid正常渲染
 
 #### 主 Agent 的验证职责
 

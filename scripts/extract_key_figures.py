@@ -159,16 +159,8 @@ def find_image_above_smart(page, text_bbox, all_blocks):
         y1 = max(r.y1 for r in image_blocks)
         return fitz.Rect(x0, y0, x1, y1)
 
-    # 没找到图片块，使用估算区域
-    page_width = page.rect.width
-    margin = page_width * 0.08
-
-    return fitz.Rect(
-        margin,
-        max(0, text_bbox.y0 - 280),
-        page_width - margin,
-        text_bbox.y0 - 10
-    )
+    # 没找到图片块，返回None（不要估算）
+    return None
 
 
 def extract_figure(page, bbox, output_path, dpi=200):
