@@ -138,9 +138,18 @@ def main():
     print(f"  PDF: {Path(pdf_path).name}")
     print(f"  MD: {md_file.name}\n")
 
-    # 1. 生成HTML（带截图）
+    # 1. 生成HTML（带截图）- 从原始MD生成，不是_feishu.md
     html_with_images = analysis_path / f"{paper_name}_with_images.html"
-    generate_html_with_images(md_file, figures_dir, html_with_images)
+
+    # 确保使用原始MD（包含图片引用）
+    if not md_file.name.endswith('_feishu.md'):
+        source_md = md_file
+    else:
+        # 如果当前是_feishu.md，查找原始MD
+        original_md = md_file.replace('_feishu.md', '.md')
+        source_md = Path(original_md) if Path(original_md).exists() else md_file
+
+    generate_html_with_images(source_md, figures_dir, html_with_images)
 
     # 2. analyse.html应该已存在（Mermaid架构图）
     analyse_html = analysis_path / "analyse.html"
