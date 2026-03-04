@@ -376,26 +376,43 @@ with tab3:
         if not search_input.strip():
             st.error("请输入搜索关键词")
         else:
-            # 构建命令
-            cmd_parts = [f'/search {search_input}']
-            cmd_parts.append(f'-date_from {date_from}')
-            cmd_parts.append(f'-paper_num {paper_num}')
+            # 构建skill参数
+            skill_args = [search_input]
+            skill_args.append(f'-date_from {date_from}')
+            skill_args.append(f'-paper_num {paper_num}')
 
             if enable_next_skills:
-                cmd_parts.append('-next_skills {task_auto}')
+                skill_args.append('-next_skills {task_auto}')
 
-            cmd = ' '.join(cmd_parts)
+            args_str = ' '.join(skill_args)
 
-            st.code(cmd, language="bash")
-            st.info("📝 请在Claude Code中执行以上命令")
+            with st.spinner("正在调用Claude执行搜索..."):
+                claude_cmd = "/Users/mut/.nvm/versions/node/v22.22.0/bin/claude"
 
-            st.markdown("""
-            **说明**：
-            - `/search` skill需要Claude执行联网搜索
-            - 会生成搜索报告和元数据
-            - 如启用链式调用，会自动分析找到的论文
-            - 结果保存到：`search_{keywords}_{timestamp}/`
-            """)
+                try:
+                    # 执行 /search skill
+                    result = subprocess.run(
+                        [claude_cmd, "skill", "search", args_str],
+                        cwd=work_dir,
+                        capture_output=True,
+                        text=True,
+                        timeout=1800
+                    )
+
+                    if result.returncode == 0:
+                        st.success("✅ 搜索完成！")
+                        st.text_area("搜索结果", result.stdout, height=400)
+
+                        # 显示生成的文件
+                        st.info("📁 结果已保存，请查看对应目录")
+                    else:
+                        st.error("❌ 搜索失败")
+                        st.text_area("错误", result.stderr, height=300)
+
+                except subprocess.TimeoutExpired:
+                    st.error("⏱️ 执行超时（超过30分钟）")
+                except Exception as e:
+                    st.error(f"❌ 调用Claude失败: {e}")
 
 # ================================
 # Tab 4: 飞书上传
@@ -462,102 +479,52 @@ with tab4:
                             st.text(result.stderr)
 
             with col_method2:
-                if st.button("🤖 使用Claude上传", type="primary", use_container_width=True):
-                    st.info("请在Claude Code终端中执行：")
-                    st.code("/upload-feishu", language="bash")
-                    st.markdown("""
-                    **说明**：
-                    - Claude会自动提取Figure
-                    - 生成飞书MD
-                    - 调用MCP API上传
-                    - 添加权限并发送通知
-                    """)
+                if st.button("🤖 Claude一键上传", type="primary", use_container_width=True):
+                    with st.spinner("正在调用Claude Code执行上传..."):
+                        # 直接调用claude命令执行skill
+                        claude_cmd = "/Users/mut/.nvm/versions/node/v22.22.0/bin/claude"
+
+                        try:
+                            # 执行 /upload-feishu skill
+                            result = subprocess.run(
+                                [claude_cmd, "skill", "upload-feishu"],
+                                cwd=work_dir,
+                                capture_output=True,
+                                text=True,
+                                timeout=600
+                            )
+
+                            if result.returncode == 0:
+                                st.success("✅ Claude上传完成！")
+                                st.text_area("输出", result.stdout, height=400)
+
+                                # 检查是否有生成的文档链接
+                                if "https://my.feishu.cn/docx/" in result.stdout:
+                                    st.balloons()
+                                    st.success("🎉 文档已上传到飞书！")
+                            else:
+                                st.error("❌ 上传失败")
+                                st.text_area("错误", result.stderr, height=300)
+
+                        except subprocess.TimeoutExpired:
+                            st.error("⏱️ 执行超时（超过10分钟）")
+                        except Exception as e:
+                            st.error(f"❌ 调用Claude失败: {e}")
+                            st.info("请确保Claude Code已安装且在PATH中")
 
             st.markdown("---")
 
-            # REST API方式（需要配置）
-            with st.expander("🔧 REST API方式（需配置app_id）"):
-                if st.button("📤 直接上传（REST API）", use_container_width=True):
-                    if not feishu_enabled:
-                        st.error("请先在侧边栏启用飞书配置")
-                    else:
-                        uploaded_docs = []
+            # 说明
+            st.info("""
+            💡 **推荐流程**：
 
-                        for task in queue:
-                            if task.get('status') != 'pending':
-                                continue
+            1. 点击「准备上传」生成文件
+            2. 复制 `/upload-feishu` 命令
+            3. 在Claude Code终端执行
+            4. Claude会自动完成上传、权限、通知
 
-                            with st.spinner(f"正在上传 {task['doc_name']}..."):
-                                # 1. 读取MD文件（优先使用_feishu.md，否则使用原文件）
-                                md_path = os.path.join(work_dir, task['file_path'])
-
-                                # 尝试查找_feishu.md版本
-                                feishu_md_path = md_path.replace('.md', '_feishu.md')
-
-                                if os.path.exists(feishu_md_path):
-                                    md_path = feishu_md_path
-                                    st.info(f"📄 使用飞书版本: {os.path.basename(feishu_md_path)}")
-                                elif os.path.exists(md_path):
-                                    st.info(f"📄 使用原始文件: {os.path.basename(md_path)}")
-                                else:
-                                    st.warning(f"⚠️ 文件不存在，跳过")
-                                    continue
-
-                                with open(md_path, 'r', encoding='utf-8') as f:
-                                    md_content = f.read()
-
-                                # 2. 调用飞书API上传
-                                feishu_client = get_feishu_client()
-
-                                if not feishu_client or not feishu_client.tenant_access_token:
-                                    st.error("❌ 飞书API未配置，请在config.json中配置app_id和app_secret")
-                                    st.info("或使用Claude Code的MCP方式上传")
-                                    break
-
-                                result = feishu_client.import_markdown(task['doc_name'], md_content)
-
-                                if result['success']:
-                                    doc_url = result['url']
-                                    doc_token = result['token']
-
-                                    # 3. 添加权限
-                                    feishu_client.add_permission(doc_token, open_id, "full_access")
-
-                                    # 记录
-                                    uploaded_docs.append({
-                                        'doc_name': task['doc_name'],
-                                        'url': doc_url
-                                    })
-
-                                    st.success(f"✅ {task['doc_name']} 已上传")
-                                    st.markdown(f"[查看文档]({doc_url})")
-                                else:
-                                    st.error(f"❌ 上传失败: {result.get('error')}")
-
-                    # 4. 发送飞书通知
-                    if uploaded_docs and feishu_enabled:
-                        doc_list = "\n\n".join([
-                            f"**{i+1}. {doc['doc_name']}**\n[点击查看]({doc['url']})"
-                            for i, doc in enumerate(uploaded_docs)
-                        ])
-
-                        feishu_client = get_feishu_client()
-                        success = feishu_client.send_message(
-                            open_id,
-                            "📄 文档上传完成",
-                            f"**成功上传: {len(uploaded_docs)} 个文档**\n\n{doc_list}"
-                        )
-
-                        if success:
-                            st.success(f"📨 已发送飞书通知（{len(uploaded_docs)}个文档）")
-                        else:
-                            st.warning("⚠️ 通知发送失败，但文档已上传")
-
-                    if uploaded_docs:
-                        st.balloons()
-                        st.success(f"🎉 全部完成！共上传 {len(uploaded_docs)} 个文档")
-                    else:
-                        st.info("没有文档被上传")
+            **原因**：飞书的文档导入API在builtin端点，需要通过MCP调用。
+            """)
         else:
             st.info("📭 上传队列为空")
     else:
@@ -620,57 +587,51 @@ with tab5:
             st.error("请输入至少一个关键词")
         else:
             keywords = [kw.strip() for kw in keywords_input.split('\n') if kw.strip()]
-
-            st.info("⚠️ task_comp需要Claude来执行实际的搜索和对比分析")
-            st.markdown("""
-            **请在终端中执行**：
-            ```bash
-            /task_comp -keywords "{}" -dir {}
-            ```
-
-            或者在Claude Code中输入上述命令。
-
-            **工作流程**：
-            1. 脚本创建目录结构 ✅（已完成）
-            2. Claude执行联网搜索（WebSearch）
-            3. Claude生成方法描述文档
-            4. Claude生成对比分析文档
-
-            **原因**：task_comp需要调用AI模型进行内容生成，无法通过Web UI直接触发。
-            """.format(','.join(keywords), comp_target_dir))
-
-            # 先执行准备工作
             keywords_str = ','.join(keywords)
-            cmd = f'bash scripts/run_task_comp.sh -keywords "{keywords_str}" -dir {comp_target_dir}'
 
-            st.code(cmd, language="bash")
+            with st.spinner("正在调用Claude执行对比分析..."):
+                claude_cmd = "/Users/mut/.nvm/versions/node/v22.22.0/bin/claude"
 
-            with st.spinner("准备目录结构..."):
+                # 构建skill参数
+                skill_args = f'-keywords "{keywords_str}" -dir {comp_target_dir}'
+
                 try:
+                    # 执行 /task_comp skill
                     result = subprocess.run(
-                        cmd,
-                        shell=True,
+                        [claude_cmd, "skill", "task_comp", skill_args],
                         cwd=work_dir,
                         capture_output=True,
                         text=True,
-                        timeout=30
+                        timeout=1800
                     )
 
                     if result.returncode == 0:
-                        st.success("✅ 准备完成！")
-                        st.info(f"📁 输出目录已创建：{comp_target_dir}")
+                        st.success("✅ 对比分析完成！")
+                        st.text_area("分析结果", result.stdout, height=400)
 
-                        # 显示输出
-                        with st.expander("查看准备输出"):
-                            st.text(result.stdout)
+                        # 检查生成的文件
+                        output_path = os.path.join(work_dir, comp_target_dir)
+                        if os.path.exists(output_path):
+                            st.info(f"📁 结果已保存到：{comp_target_dir}")
 
-                        st.warning("⚠️ 下一步：请在终端中运行 `/task_comp` 完成实际分析")
+                            # 列出生成的文件
+                            comparison_md = os.path.join(output_path, "comparison.md")
+                            comparison_html = os.path.join(output_path, "comparison.html")
+
+                            if os.path.exists(comparison_md):
+                                st.success("✅ comparison.md 已生成")
+                            if os.path.exists(comparison_html):
+                                st.success("✅ comparison.html 已生成")
+                                if st.button("🌐 查看HTML"):
+                                    subprocess.run(["open", comparison_html])
                     else:
-                        st.error("❌ 准备失败")
-                        st.text(result.stderr)
+                        st.error("❌ 分析失败")
+                        st.text_area("错误", result.stderr, height=300)
 
+                except subprocess.TimeoutExpired:
+                    st.error("⏱️ 执行超时（超过30分钟）")
                 except Exception as e:
-                    st.error(f"❌ 错误: {e}")
+                    st.error(f"❌ 调用Claude失败: {e}")
 
 # ================================
 # Tab 6: 状态查看
