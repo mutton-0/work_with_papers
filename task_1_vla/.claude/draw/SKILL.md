@@ -1,16 +1,34 @@
-# Draw Paper Flowchart - Enhanced Edition
+# Draw Paper Flowchart - Enhanced Edition v2.0
 
-## 功能增强版本
+## 功能增强版本（2026-03-05 最新）
 
-生成详尽的论文架构分析 HTML，参考 analyse_optimized.html 格式，包含：
+生成详尽的论文架构分析 HTML，结合 origin 版本和现有版本的优势：
+
+**标准功能（保留）**：
 - ✅ TOC 导航目录（可跳转章节）
 - ✅ 多个详细流程图（整体 + 局部）
 - ✅ 关键技术数学公式推导
 - ✅ 算法伪代码和实现细节
-- ✅ 模块功能、原理、数据流、设计原因详解
 - ✅ 性能分析和消融实验
 - ✅ 交互式图表（Chart.js）
 - ✅ 中文化标签和说明（核心术语保留英文）
+
+**新增功能（origin 优势）**：
+- ✅ **预测器时间建模详解**（时序处理机制）
+- ✅ **探针模块详细说明**（分类探针、动作预测探针、问答探针）
+- ✅ **数据流与维度变化**（每个模块的输入输出维度标注）
+- ✅ **模块参数配置**（层数、隐藏维度、注意力头数）
+- ✅ **模块训练流程图**（新增，模块级颗粒度）：
+  - 单独训练的关键模块（如预测器）的训练策略流程
+  - 每一步的维度变化
+  - 预测地平线分支（短期/长期预测）
+  - 损失计算方式
+
+**严谨性保证（不可丢失）**：
+- ✅ **Mermaid 节点不使用下标上标**（_ ^ {}）
+- ✅ **公式检查**（validate_single_mermaid.py）
+- ✅ **Figure 显示检查**（validate_with_images_html.py）
+- ✅ **MathJax 支持**（公式在 description 中正常渲染）
 
 ## 使用方式
 
@@ -170,9 +188,9 @@
 </section>
 ```
 
-### 4. 核心模块详解章节
+### 4. 核心模块详解章节（2026-03-05 增强）
 
-**每个核心模块必须包含**：
+**每个核心模块必须包含**（结合 origin 优势）：
 
 ```html
 <section id="module1" class="section">
@@ -202,13 +220,36 @@
             </ul>
         </div>
 
-        <!-- 3. 数据流与维度变化 -->
+        <!-- 3. 数据流与维度变化（增强版，origin 风格）⭐ -->
         <h3>数据流与维度变化</h3>
         <div class="info-box dataflow-box">
+            <h4>输入输出维度</h4>
             <code>
-                输入 (shape) → 操作1 → 中间结果 (shape)<br/>
-                → 操作2 → 输出 (shape)
+                输入: (B, N, D) 批次×序列×特征<br/>
+                ↓ 操作1: 投影层<br/>
+                中间: (B, N, D') 维度变换<br/>
+                ↓ 操作2: 注意力机制<br/>
+                输出: (B, M, D') 序列压缩<br/>
             </code>
+
+            <h4>参数配置（origin 风格）⭐</h4>
+            <ul style="margin-left: 20px;">
+                <li><strong>层数</strong>: 24层 Transformer</li>
+                <li><strong>隐藏维度</strong>: 768</li>
+                <li><strong>注意力头数</strong>: 12头</li>
+                <li><strong>参数量</strong>: 300M</li>
+                <li><strong>帧数配置</strong>: 8-32帧可配置</li>
+                <li><strong>序列长度</strong>: 1920 tokens</li>
+            </ul>
+
+            <h4>处理流程（带维度）</h4>
+            <ol style="margin-left: 20px;">
+                <li>输入视频: (B, 8帧, 384×384, 3通道)</li>
+                <li>Patch化: (B, 8, 576patches, 768维)</li>
+                <li>位置编码: 添加可学习位置嵌入</li>
+                <li>Transformer: 24层自注意力</li>
+                <li>输出特征: (B, 8, 576, 768)</li>
+            </ol>
         </div>
 
         <!-- 4. 设计原因 -->
@@ -239,14 +280,23 @@
         </div>
     </div>
 
-    <!-- 模块详细流程图 -->
+    <!-- 模块详细流程图（增强维度标注）⭐ -->
     <h3>详细流程图</h3>
     <div class="mermaid">
     graph TB
-        [详细的模块内部流程图]
+        Input["输入<br/>━━━<br/>(B, 8, 384×384, 3)"]
+        --> Patch["Patch化<br/>━━━<br/>块大小: 16px<br/>(B, 8, 576, 768)"]
+        --> Encoder["编码器<br/>━━━<br/>24层 Transformer<br/>12个注意力头"]
+        --> Output["输出<br/>━━━<br/>(B, 8, 576, 768)"]
     </div>
 </section>
 ```
+
+**新增的 origin 风格元素**：
+1. ✅ **参数配置列表**：层数、维度、头数、参数量
+2. ✅ **帧数配置说明**：8-32帧、序列长度
+3. ✅ **处理流程带维度**：每一步标注维度变化
+4. ✅ **Mermaid 图中维度标注**：使用文字格式 `(B, 8, 576, 768)`
 
 ### 5. 关键公式详解章节
 
@@ -523,23 +573,41 @@ def algorithm_name(inputs):
 
 ---
 
-## ⭐ 维度变化标注要求（重要）
+## ⭐ 维度变化标注要求（重要，2026-03-05增强）
 
 ### 流程图中必须包含的维度信息
 
-每个模块节点必须明确标注输入输出维度，格式如下：
+每个模块节点必须明确标注输入输出维度，参考 origin 版本的详细风格。
 
-**标准节点格式**：
+**标准节点格式（增强版）**：
 ```
-模块名称 [英文名称]
+模块名称
 ━━━━━━━━━━
-输入: (维度信息)
-输出: (维度信息)
+输入: (B, N, D)
+输出: (B, M, D')
 ━━━━━━━━━━
-关键参数
+参数: 24层, 768维
 ━━━━━━━━━━
-压缩比/操作说明
+操作: 注意力机制
 ```
+
+**示例（数据流详细标注）**：
+```mermaid
+<!-- origin 风格：详细的维度变化 -->
+A[冻结编码器输出<br/>━━━━━━<br/>h_t ∈ (B, 1024, D)]
+
+A --> B[分类探针路径<br/>━━━━━━<br/>投影: (B, 1024, D) → (B, 1024, 4096)<br/>6层Transformer: 自注意力 + 交叉注意力<br/>可学习查询令: (1, 256, 4096)]
+
+A --> C[动作预测路径<br/>━━━━━━<br/>预测器: 8帧 h_1...h_8<br/>历史窗口: 8帧<br/>焦点探针: α=0.25, γ=2.0<br/>多分类: EK100有600个动词, ~300个名词]
+
+A --> D[视频问答探针路径<br/>━━━━━━<br/>视觉投影: (B, 1024, D) → (B, 1024, 4096)<br/>输入语言模型: 输入文本编码器输出<br/>端到端微调: 或采用编码器冻结策略]
+```
+
+**关键改进**：
+1. ✅ 保持不使用下标上标（规避 Mermaid 炸弹）
+2. ✅ 使用文字描述代替数学符号：`h_t` 写为 `h_t`（无下标）
+3. ✅ 维度用文字格式：`(B, 1024, D)` 而非 `$\mathbb{R}^{B×1024×D}$`
+4. ✅ 参数用自然语言：`8帧` 而非 `T=8`
 
 ### Mermaid 节点标注示例
 
@@ -641,3 +709,299 @@ RVTC["RVTC动态切片<br/>━━━━━━━━━━<br/>输入: (B, H, W, 
 - [ ] 流程图可以正确渲染
 - [ ] 模型规格表信息完整
 - [ ] 数据流说明清晰
+- [ ] ⚠️ Mermaid 节点中避免复杂 LaTeX 命令（见下方规则）
+
+## ⚠️ Mermaid 中的 LaTeX 使用规范（重要）
+
+### 问题说明
+
+Mermaid 流程图节点中的 LaTeX 公式可能导致渲染失败。某些复杂的 LaTeX 命令在 Mermaid 中兼容性差。
+
+### 必须避免的 LaTeX 命令
+
+**在 Mermaid 节点标签中，禁止使用以下 LaTeX 命令**：
+
+#### 1. 箭头命令
+- ❌ `\leftarrow`
+- ❌ `\rightarrow`
+- ❌ `\uparrow`
+- ❌ `\downarrow`
+- ❌ `\Leftarrow`
+- ❌ `\Rightarrow`
+
+**替代方案**：
+- ✅ 用文字描述："赋值为"、"更新为"、"趋向于"
+- ✅ 或使用简单符号：`=`、`:=`
+- ✅ 示例：`$\hat{p}\leftarrow D$` → `$\hat{p}=D$` 或文字 "训练模型 $\hat{p}$"
+
+#### 2. 求和/积分命令
+- ❌ `\sum_{lower}^{upper}`
+- ❌ `\prod_{lower}^{upper}`
+- ❌ `\int_{lower}^{upper}`
+
+**替代方案**：
+- ✅ 用文字描述："累加"、"求和"
+- ✅ 示例：`$\sum_{t=0}^{H-1}\gamma^t r_t$` → 文字 "累积奖励 $r$"
+
+#### 3. 最值命令
+- ❌ `\max_{subscript}`
+- ❌ `\min_{subscript}`
+- ❌ `\arg\max`
+- ❌ `\arg\min`
+
+**替代方案**：
+- ✅ 用文字描述："最大化"、"选择最优"
+- ✅ 示例：`$\max_a Q(s,a)$` → 文字 "选择最优动作"
+
+#### 4. 分数命令
+- ❌ `\frac{numerator}{denominator}`
+
+**替代方案**：
+- ✅ 使用斜线：`$a/b$`
+- ✅ 或用文字："比值"、"除以"
+- ✅ 示例：`$\frac{\alpha H}{1-\gamma}$` → `$\alpha H/(1-\gamma)$` 或文字 "误差项"
+
+#### 5. 复杂符号
+- ❌ `\cup`（并集）
+- ❌ `\cap`（交集）
+- ❌ `||x||`（双竖线范数）
+- ❌ `\mathbb{E}`（期望）
+
+**替代方案**：
+- ✅ `\cup` → 用文字 "合并"、"加入"
+- ✅ `||x||` → `\|x\|` 或文字 "范数"
+- ✅ `\mathbb{E}` → 用文字 "期望"
+
+### 推荐的安全 LaTeX 使用
+
+**在 Mermaid 节点中，以下是安全的**：
+
+✅ **简单变量和下标**：
+- `$x$`、`$y_i$`、`$z^2$`
+- `$V_{sim}$`、`$\pi_{real}$`、`$D_{train}$`
+
+✅ **简单运算符**：
+- `$a+b$`、`$x-y$`、`$xy$`（乘法用紧邻）
+- `$a=b$`、`$x<y$`、`$a>b$`
+
+✅ **简单希腊字母**：
+- `$\alpha$`、`$\beta$`、`$\gamma$`、`$\epsilon$`
+- `$\theta$`、`$\lambda$`、`$\mu$`、`$\sigma$`
+
+✅ **简单帽子/波浪符号**：
+- `$\hat{x}$`、`$\tilde{y}$`
+- `$\bar{z}$`、`$\vec{v}$`
+
+### 复杂公式的正确处理
+
+**方案 1：移到 HTML description 部分**
+
+```html
+<!-- Mermaid 节点中简化 -->
+<div class="mermaid">
+    A[计算重塑奖励] --> B[更新策略]
+</div>
+
+<!-- 在 description 中展示完整公式 -->
+<div class="description">
+    <h3>重塑奖励公式</h3>
+    <p>完整公式如下：</p>
+    <div class="formula-display">
+        $$\tilde{r}(s_t,a_t)=r_{real}(s_t)+\gamma V_{sim}(s_{t+1})-V_{sim}(s_t)$$
+    </div>
+</div>
+```
+
+**方案 2：用文字描述代替**
+
+```mermaid
+<!-- 原始（可能失败） -->
+A[优化目标<br/>$\gamma^HV_{sim}(s_H)+\sum_{t=0}^{H-1}\gamma^tr(s_t)$]
+
+<!-- 改为（安全） -->
+A[优化H步目标<br/>终点价值 + 累积奖励]
+```
+
+### 自动检查脚本（生成后强制执行）
+
+生成 HTML 后，**必须立即执行**以下检查和修复：
+
+```bash
+#!/bin/bash
+# 文件路径
+HTML_FILE="analyse.html"
+
+echo "=========================================="
+echo "🔍 开始检查 HTML 文件: $HTML_FILE"
+echo "=========================================="
+
+# 1. 检查 Unicode 箭头（优先修复）
+echo -e "\n[1/4] 检查 Unicode 箭头..."
+UNICODE_COUNT=$(grep -cE '→|←|↓|↑' "$HTML_FILE" 2>/dev/null || echo "0")
+
+if [ "$UNICODE_COUNT" -gt 0 ]; then
+    echo "⚠️ 发现 $UNICODE_COUNT 个 Unicode 箭头，自动修复中..."
+    sed -i '' 's/→/-->/g' "$HTML_FILE"
+    sed -i '' 's/←/<--/g' "$HTML_FILE"
+    sed -i '' 's/↓/-->/g' "$HTML_FILE"
+    sed -i '' 's/↑/-->/g' "$HTML_FILE"
+
+    # 验证修复
+    REMAINING=$(grep -cE '→|←|↓|↑' "$HTML_FILE" 2>/dev/null || echo "0")
+    if [ "$REMAINING" -eq 0 ]; then
+        echo "✅ Unicode 箭头已修复"
+    else
+        echo "❌ 仍有 $REMAINING 个 Unicode 箭头未修复"
+    fi
+else
+    echo "✅ 无 Unicode 箭头"
+fi
+
+# 2. 检查复杂 LaTeX 命令
+echo -e "\n[2/4] 检查复杂 LaTeX 命令..."
+LATEX_ISSUES=$(grep -nE '\\(leftarrow|rightarrow|sum_|max_|min_|frac\{|\\cup|\\cap|mathbb\{E\}|\\int)' "$HTML_FILE" 2>/dev/null | grep -v "class=\"description\"" | grep -v "<li>" | grep -v "<p>")
+
+if [ -n "$LATEX_ISSUES" ]; then
+    echo "⚠️ 警告：Mermaid 节点中包含复杂 LaTeX 命令"
+    echo "$LATEX_ISSUES" | head -10
+    echo ""
+    echo "建议修复："
+    echo "  - 将复杂公式移到 <description> 部分"
+    echo "  - 或用文字描述代替"
+else
+    echo "✅ Mermaid 节点中无复杂 LaTeX"
+fi
+
+# 3. 检查 * 号（乘法符号）
+echo -e "\n[3/4] 检查乘法符号..."
+STAR_IN_NODE=$(grep -n "graph \|subgraph \|-->" "$HTML_FILE" -A1 | grep "\*" | grep -v "\.js\|\.css\|/\*" | head -5)
+
+if [ -n "$STAR_IN_NODE" ]; then
+    echo "⚠️ 警告：节点中包含 * 符号（可能导致解析问题）"
+    echo "$STAR_IN_NODE"
+    echo ""
+    echo "建议修复："
+    echo "  - 用文字替代：'alpha * x' → '权重乘以 x'"
+    echo "  - 或用 LaTeX：'\$\\alpha x\$'（紧邻表示乘法）"
+else
+    echo "✅ 节点中无 * 符号"
+fi
+
+# 4. 检查 emoji
+echo -e "\n[4/4] 检查 emoji..."
+if grep -qE '😀|📊|✅|❌|⚠️|🔥|💡|🚀' "$HTML_FILE"; then
+    echo "⚠️ 发现 emoji 符号"
+    grep -nE '😀|📊|✅|❌|⚠️|🔥|💡|🚀' "$HTML_FILE" | head -5
+    echo "请移除 emoji 保持学术严谨性"
+else
+    echo "✅ 无 emoji 符号"
+fi
+
+echo ""
+echo "=========================================="
+echo "✅ 检查完成"
+echo "=========================================="
+echo ""
+echo "📝 下一步："
+echo "  1. 如有警告，手动修复问题行"
+echo "  2. 在浏览器中打开验证渲染效果"
+echo "  3. 确认所有 Mermaid 图正常显示"
+```
+
+### 快速修复命令
+
+如果检查发现问题，可快速执行：
+
+```bash
+# 修复 Unicode 箭头
+sed -i '' 's/→/-->/g' analyse.html
+sed -i '' 's/←/<--/g' analyse.html
+sed -i '' 's/↓/-->/g' analyse.html
+sed -i '' 's/↑/-->/g' analyse.html
+
+# 验证修复
+echo "剩余 Unicode 箭头数量："
+grep -cE '→|←|↓|↑' analyse.html || echo "0"
+```
+
+### 生成后验证流程（强制执行）
+
+**步骤 1：自动检查和修复**
+```bash
+# 修复 Unicode 箭头
+sed -i '' 's/→/-->/g' analyse.html
+sed -i '' 's/←/<--/g' analyse.html
+
+# 检查复杂 LaTeX
+grep -E '\\(leftarrow|rightarrow|sum|frac|max|min)' analyse.html
+```
+
+**步骤 2：手动验证**
+- 在浏览器中打开 `analyse.html`
+- 检查所有 Mermaid 图是否正确渲染
+- 如有渲染失败，简化节点中的公式
+
+**步骤 3：问题修复**
+
+如果发现渲染问题：
+1. 定位包含复杂公式的节点
+2. 将复杂公式移到 description 部分
+3. 节点中只保留简单的文字描述
+4. 重新验证
+
+### 常见错误示例
+
+#### 错误示例 1：复杂求和公式
+
+```mermaid
+<!-- ❌ 错误：复杂求和 -->
+A[优化目标<br/>$\sum_{t=0}^{H-1}\gamma^t r(s_t,a_t)$]
+
+<!-- ✅ 正确：简化描述 -->
+A[优化H步累积奖励]
+
+<!-- 公式移到 HTML -->
+<p>优化目标：$$\sum_{t=0}^{H-1}\gamma^t r(s_t,a_t)$$</p>
+```
+
+#### 错误示例 2：箭头赋值
+
+```mermaid
+<!-- ❌ 错误：使用 \leftarrow -->
+A[训练模型<br/>$\hat{p}\leftarrow D_{real}$]
+
+<!-- ✅ 正确：简化 -->
+A[训练生成式模型<br/>基于真实数据 $D_{real}$]
+```
+
+#### 错误示例 3：分数公式
+
+```mermaid
+<!-- ❌ 错误：使用 \frac -->
+A[性能界<br/>$O(\frac{\alpha H}{1-\gamma}+\gamma^H\epsilon)$]
+
+<!-- ✅ 正确：简化 -->
+A[性能界<br/>误差项 + 价值差距项]
+
+<!-- 公式移到 HTML -->
+<p>性能界：$$O\left(\frac{\alpha H}{1-\gamma}+\gamma^H\epsilon\right)$$</p>
+```
+
+### 总结：Mermaid 节点 LaTeX 黄金法则
+
+**DO**（推荐使用）：
+- ✅ 简单变量：`$x$`、`$V_{sim}$`、`$\pi_k$`
+- ✅ 简单运算：`$a+b$`、`$x=y$`
+- ✅ 希腊字母：`$\alpha$`、`$\gamma$`
+- ✅ 简单符号：`$\hat{p}$`、`$\tilde{r}$`
+
+**DON'T**（避免使用）：
+- ❌ 复杂命令：`\sum`、`\max`、`\frac`、`\int`
+- ❌ LaTeX 箭头：`\leftarrow`、`\rightarrow`
+- ❌ 集合运算：`\cup`、`\cap`、`\subset`
+- ❌ 复杂符号：`\mathbb{E}`、`||x||`、`\arg\max`
+
+**原则**：
+- 🎯 Mermaid 节点 = 简洁的文字描述 + 简单变量
+- 🎯 复杂公式 = 移到 HTML description 部分用 MathJax 渲染
+- 🎯 当不确定时 = 优先用文字描述
