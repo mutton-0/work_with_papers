@@ -1048,9 +1048,30 @@ python3 scripts/md_to_feishu_html.py <name>.md <name>_with_images.html
 **功能**：
 - **直接读取 `<name>.md`** 作为源文件
 - 将所有 `![...](figures/figureX.png)` 转换为 `<img src="data:image/png;base64,...">`
-- 公式用 MathJax 渲染
+- **自动添加 MathJax 支持**（公式正常渲染）
 - 文字内容完全相同（标题、章节、段落、公式）
 - 生成单文件 HTML（无需外部图片）
+
+**MathJax 配置**（自动添加）：
+```html
+<script>
+    window.MathJax = {
+        tex: {
+            inlineMath: [['$', '$'], ['\\(', '\\)']],
+            displayMath: [['$$', '$$'], ['\\[', '\\]']]
+        },
+        chtml: {
+            scale: 0.8
+        }
+    };
+</script>
+<script src='https://cdn.jsdelivr.net/npm/mathjax@3.0.1/es5/tex-mml-chtml.js'></script>
+```
+
+**公式渲染效果**：
+- ✅ 行内公式：`$V_{sim}$`, `$\alpha=0.5$` 正常显示
+- ✅ 块级公式：`$$\sum_{i=1}^n x_i$$` 正常显示
+- ✅ 支持所有 LaTeX 命令（在 HTML 中安全）
 
 **内容一致性**：
 - ✅ `<name>_with_images.html` = `<name>.md` 的 HTML 版本 + Base64 图片
