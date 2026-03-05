@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V-JEPA 2</title>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\(', '\)']],
+                displayMath: [['$$', '$$'], ['\[', '\]']],
+                processEscapes: true,
+                processEnvironments: true
+            },
+            chtml: {
+                scale: 0.9,
+                matchFontHeight: false
+            },
+            options: {
+                skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+            }
+        };
+    </script>
+    <script src='https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js'></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            line-height: 1.8;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+            color: #333;
+            background: #fff;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            margin-top: 24px;
+            margin-bottom: 16px;
+            font-weight: 600;
+            line-height: 1.25;
+        }
+        h1 {
+            font-size: 2em;
+            border-bottom: 1px solid #eaecef;
+            padding-bottom: 0.3em;
+        }
+        h2 {
+            font-size: 1.5em;
+            border-bottom: 1px solid #eaecef;
+            padding-bottom: 0.3em;
+        }
+        h3 { font-size: 1.25em; }
+        img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin: 20px 0;
+        }
+        code {
+            background: #f6f8fa;
+            padding: 0.2em 0.4em;
+            border-radius: 3px;
+            font-family: "SF Mono", Monaco, Menlo, Consolas, monospace;
+            font-size: 85%;
+        }
+        pre {
+            background: #f6f8fa;
+            padding: 16px;
+            border-radius: 6px;
+            overflow-x: auto;
+        }
+        pre code {
+            background: transparent;
+            padding: 0;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #dfe2e5;
+            padding: 8px 12px;
+        }
+        th {
+            background: #f6f8fa;
+            font-weight: 600;
+        }
+        blockquote {
+            border-left: 4px solid #dfe2e5;
+            padding-left: 16px;
+            color: #6a737d;
+            margin: 16px 0;
+        }
+        a {
+            color: #0366d6;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        hr {
+            border: 0;
+            border-top: 1px solid #eaecef;
+            margin: 24px 0;
+        }
+        .copy-notice {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #28a745;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            font-size: 14px;
+            z-index: 1000;
+        }
+        /* 公式样式优化 */
+        .MathJax {
+            font-size: 110% !important;
+        }
+        mjx-container {
+            margin: 0.5em 0 !important;
+        }
+    </style>
+</head>
+<body>
+<h1 id="v-jepa-2-self-supervised-video-models-enable-understanding-prediction-and-planning">V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning</h1>
+<h2 id="1">1. 核心贡献与创新点</h2>
+<h3 id="11">1.1 主要创新点</h3>
+<p>V-JEPA 2通过自监督学习从大规模视频数据中学习世界模型，实现了对物理世界的理解、预测和规划。核心贡献包括：</p>
+<ol>
+<li>
+<p><strong>大规模自监督预训练</strong>：在1百万小时视频和1百万张图像上预训练视觉编码器，使用mask denoising目标函数在表征空间进行预测。</p>
+</li>
+<li>
+<p><strong>动作条件世界模型</strong>：提出V-JEPA 2-AC，仅使用62小时无标注机器人视频即可训练动作条件预测器，实现零样本机器人操控。</p>
+</li>
+<li>
+<p><strong>统一的视觉表征</strong>：学到的表征同时适用于理解任务（分类、识别）、预测任务（动作预测）和规划任务（机器人控制）。</p>
+</li>
+<li>
+<p><strong>视频问答能力</strong>：将V-JEPA 2与大语言模型对齐后，在多个视频问答基准上达到SOTA性能。</p>
+</li>
+</ol>
+<h3 id="12">1.2 技术突破</h3>
+<ul>
+<li><strong>运动理解</strong>：在Something-Something v2上达到77.3%的top-1准确率，显著超越专门的任务特定模型</li>
+<li><strong>人类动作预测</strong>：在Epic-Kitchens-100上达到39.7 recall@5，相比最佳模型提升44%</li>
+<li><strong>机器人操控</strong>：零样本实现Grasp（100%）、Reach with Object（60%）、Pick-and-Place（20%）等任务</li>
+<li><strong>视频问答</strong>：在PerceptionTest上达到84.0%，在MVP上达到44.5%，在TempCompass上达到76.9%</li>
+</ul>
+<h2 id="2">2. 模型架构</h2>
+<h3 id="21-v-jepa-2">2.1 V-JEPA 2预训练架构</h3>
+<p>V-JEPA 2采用encoder-predictor架构进行自监督学习：</p>
+<p><strong>编码器 $E_{\phi}(\cdot)$</strong>：
+- 架构：Vision Transformer（ViT）
+- 规模范围：300M参数（ViT-L）到1B参数（ViT-g）
+- 输入：视频帧序列 $x\in\mathbb{R}^{T×H×W×3}$
+- 输出：特征表征 $z=E_{\phi}(x)\in\mathbb{R}^{T×N×D}$，其中$N$是patch数量，$D$是嵌入维度
+- 位置编码：使用3D Rotary Position Embedding（RoPE）而非绝对位置编码</p>
+<p><strong>预测器 $P_{\phi}(\cdot)$</strong>：
+- 架构：小型Vision Transformer
+- 功能：根据可见的patch预测被mask的patch的表征
+- 目标：最小化预测与真实表征之间的L1损失</p>
+<p><strong>训练目标</strong>：</p>
+<p>$$\min_{\phi,\Delta_{\phi}}\|P_{\phi}(\Delta_{\phi},E_{\phi}(x))-\text{sg}(\bar{E}_{\phi}(y))\|_{1}$$</p>
+
+<p>其中$\Delta_{\phi}$是可学习的mask token，$\bar{E}_{\phi}$是编码器权重$\phi$的指数移动平均，$\text{sg}(\cdot)$是stop-gradient操作。</p>
+<h3 id="22-v-jepa-2-ac">2.2 V-JEPA 2-AC动作条件架构</h3>
+<p>V-JEPA 2-AC在冻结的V-JEPA 2编码器基础上训练动作条件预测器：</p>
+<p><strong>预测器 $P_{\phi}(\cdot)$</strong>：
+- 参数量：约300M（22M预测器+1B冻结编码器）
+- 层数：24层Transformer
+- 注意力维度：1024
+- 输入：当前帧特征 $z_{k}$、动作序列 $(a_{1:k})$、末端执行器状态 $(s_{k})$
+- 输出：未来帧特征预测 $\hat{z}_{k+1}$</p>
+<p><strong>动作和状态编码</strong>：
+- 末端执行器状态 $s_{k}\in\mathbb{R}^{7}$：位置（3维）+欧拉角（3维）+夹爪状态（1维）
+- 动作 $a_{k}\in\mathbb{R}^{7}$：表示帧$k$到$k+1$的末端执行器变化
+- 使用可学习的仿射变换将动作和状态映射到隐空间</p>
+<p><strong>训练损失</strong>：</p>
+<p>$$\mathcal{L}(\phi)=\mathcal{L}_{\text{teacher-forcing}}(\phi)+\mathcal{L}_{\text{rollout}}(\phi)$$</p>
+
+<p>Teacher-forcing损失：</p>
+<p>$$\mathcal{L}_{\text{teacher-forcing}}(\phi)=\frac{1}{T}\sum_{k=1}^{T}\|\hat{z}_{k+1}-z_{k+1}\|_{1}+\frac{1}{T}\sum_{k=1}^{T}\|P_{\phi}((a_{t},s_{t},E(x_{t}))_{t\leq k})-E(x_{k+1})\|_{1}$$</p>
+
+<p>Rollout损失：</p>
+<p>$$\mathcal{L}_{\text{rollout}}(\phi)=\|P_{\phi}(a_{1:T},z_{1},z_{k})-z_{T+1}\|_{1}$$</p>
+
+<h3 id="23">2.3 块因果注意力机制</h3>
+<p>V-JEPA 2-AC使用块因果注意力（block-causal attention）使得每个patch特征可以关注：
+- 当前和之前时间步的所有patch特征
+- 当前和之前时间步的动作和末端执行器状态</p>
+<p>这种设计允许模型在给定时间步根据动作、状态和其他patch特征进行推理。</p>
+<h2 id="3">3. 训练方法与数据</h2>
+<h3 id="31-videomix22mvm22m">3.1 预训练数据集：VideoMix22M（VM22M）</h3>
+<p>V-JEPA 2在大规模混合数据集上预训练，包含22M样本：</p>
+<table>
+<thead>
+<tr>
+<th>数据源</th>
+<th>样本数</th>
+<th>类型</th>
+<th>总时长</th>
+<th>数据增强</th>
+<th>权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SSv2</td>
+<td>168K</td>
+<td>EgoVideo</td>
+<td>168h</td>
+<td>否</td>
+<td>0.056</td>
+</tr>
+<tr>
+<td>Kinetics</td>
+<td>739K</td>
+<td>EgoVideo</td>
+<td>614h</td>
+<td>否</td>
+<td>0.188</td>
+</tr>
+<tr>
+<td>HowTo100M</td>
+<td>1.1M</td>
+<td>EgoVideo</td>
+<td>134K</td>
+<td>否</td>
+<td>0.318</td>
+</tr>
+<tr>
+<td>YT-Temporal-1B</td>
+<td>19M</td>
+<td>EgoVideo</td>
+<td>1.6Mh</td>
+<td>是</td>
+<td>0.188</td>
+</tr>
+<tr>
+<td>ImageNet</td>
+<td>1M</td>
+<td>Images</td>
+<td>n/a</td>
+<td>否</td>
+<td>0.250</td>
+</tr>
+</tbody>
+</table>
+<p><strong>数据策略</strong>：
+1. <strong>数据扩展</strong>：从2M样本增加到22M样本
+2. <strong>数据筛选</strong>：对YT-Temporal-1B使用基于聚类的检索方法进行筛选，确保与目标分布匹配
+3. <strong>图像视频联合训练</strong>：将图像复制为16帧视频进行联合预训练</p>
+<h3 id="32">3.2 预训练配置</h3>
+<p><strong>四大关键扩展策略</strong>：</p>
+<ol>
+<li><strong>模型扩展</strong>：从300M（ViT-L）扩展到1B（ViT-g）参数</li>
+<li><strong>训练时长扩展</strong>：从90K迭代扩展到252K迭代</li>
+<li><strong>分辨率扩展</strong>：采用渐进式分辨率训练</li>
+<li>Warmup阶段：16帧 $256×256$ 分辨率，学习率线性增加（12K步）</li>
+<li>主训练阶段：16帧 $256×256$ 分辨率，恒定学习率（228K步）</li>
+<li>Cooldown阶段：64帧 $384×384$ 分辨率，学习率线性衰减（12K步）</li>
+<li><strong>视频时长扩展</strong>：从16帧增加到64帧</li>
+</ol>
+<p><strong>训练超参数</strong>（ViT-g模型）：
+- Batch size：3072（全局）
+- 学习率：$1×10^{-4}$（起始），$5.25×10^{-4}$（峰值）
+- 优化器：AdamW
+- 权重衰减：0.04
+- Warmup步数：12000
+- 总步数：252000
+- Mask比例：空间$[0.15,0.7]$，时间$[1.0,1.0]$，长宽比$[0.75,1.5]$</p>
+<h3 id="33-v-jepa-2-ac">3.3 V-JEPA 2-AC后训练</h3>
+<p><strong>训练数据</strong>：
+- 数据集：Droid（62小时无标注机器人视频）
+- 平台：Franka Panda机器臂
+- 数据特点：包含23K轨迹，涵盖7-DoF操作任务</p>
+<p><strong>训练超参数</strong>：
+- 优化器：AdamW
+- 学习率：$7.5×10^{-5}$到$4.25×10^{-4}$（线性warmup），然后线性衰减至0
+- Batch size：256（4秒视频片段）
+- 总迭代：85000
+- 帧率：4 fps
+- 分辨率：$256×256$</p>
+<p><strong>数据增强</strong>：
+- Random resize-crop
+- 长宽比范围：$[0.75,1.35]$</p>
+<h2 id="4">4. 实验结果与性能</h2>
+<h3 id="41">4.1 视觉理解任务</h3>
+<p><strong>运动理解任务</strong>（SSv2，Driving-48，Jester）：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>参数量</th>
+<th>SSv2</th>
+<th>Diving-48</th>
+<th>Jester</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V-JEPA 2 ViT-L</td>
+<td>300M</td>
+<td>73.7</td>
+<td>69.0</td>
+<td>97.6</td>
+</tr>
+<tr>
+<td>V-JEPA 2 ViT-H</td>
+<td>600M</td>
+<td>74.0</td>
+<td>89.8</td>
+<td>97.7</td>
+</tr>
+<tr>
+<td>V-JEPA 2 ViT-g</td>
+<td>1B</td>
+<td>75.3</td>
+<td>90.1</td>
+<td>97.7</td>
+</tr>
+<tr>
+<td>V-JEPA 2 ViT-g384</td>
+<td>1B</td>
+<td><strong>77.3</strong></td>
+<td><strong>90.2</strong></td>
+<td><strong>97.8</strong></td>
+</tr>
+</tbody>
+</table>
+<p>V-JEPA 2 ViT-g384在SSv2上达到77.3%，相比75.3提升2个点，展示了更高分辨率和更长视频的优势。</p>
+<p><strong>外观理解任务</strong>（K400，COIN，IN1K）：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>参数量</th>
+<th>K400</th>
+<th>COIN</th>
+<th>IN1K</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DINOv2</td>
+<td>1.1B</td>
+<td>86.6</td>
+<td>90.7</td>
+<td>86.1</td>
+</tr>
+<tr>
+<td>PE_core G</td>
+<td>1.9B</td>
+<td>85.3</td>
+<td>95.3</td>
+<td>87.6</td>
+</tr>
+<tr>
+<td>SigLIP2</td>
+<td>1.2B</td>
+<td>87.3</td>
+<td>95.1</td>
+<td><strong>88.0</strong></td>
+</tr>
+<tr>
+<td>V-JEPA 2 ViT-g384</td>
+<td>1B</td>
+<td><strong>87.3</strong></td>
+<td><strong>91.1</strong></td>
+<td>85.1</td>
+</tr>
+</tbody>
+</table>
+<p>V-JEPA 2在外观理解任务上与SOTA模型竞争，在K400上与SigLIP2持平。</p>
+<h3 id="42">4.2 人类动作预测</h3>
+<p>在Epic-Kitchens-100动作预测基准上：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>参数量</th>
+<th>Verb</th>
+<th>Noun</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>InAViT</td>
+<td>160M</td>
+<td>51.9</td>
+<td>52.0</td>
+<td>25.8</td>
+</tr>
+<tr>
+<td>Video-LLaMA</td>
+<td>7B</td>
+<td>52.9</td>
+<td>52.0</td>
+<td>26.0</td>
+</tr>
+<tr>
+<td>PlansiVL</td>
+<td>8B</td>
+<td>55.6</td>
+<td>54.2</td>
+<td>27.6</td>
+</tr>
+<tr>
+<td>V-JEPA 2 ViT-L</td>
+<td>300M</td>
+<td>57.8</td>
+<td>53.8</td>
+<td>32.7</td>
+</tr>
+<tr>
+<td>V-JEPA 2 ViT-H</td>
+<td>600M</td>
+<td>59.2</td>
+<td>54.6</td>
+<td>36.5</td>
+</tr>
+<tr>
+<td>V-JEPA 2 ViT-g</td>
+<td>1B</td>
+<td>61.2</td>
+<td>55.7</td>
+<td>38.0</td>
+</tr>
+<tr>
+<td>V-JEPA 2 ViT-g384</td>
+<td>1B</td>
+<td><strong>63.6</strong></td>
+<td><strong>57.1</strong></td>
+<td><strong>39.7</strong></td>
+</tr>
+</tbody>
+</table>
+<p>V-JEPA 2 ViT-g384达到39.7 recall@5，相比先前SOTA提升44%（从27.6到39.7）。</p>
+<h3 id="43">4.3 零样本机器人操控</h3>
+<p>在两个实验室的Franka机器臂上进行零样本评估：</p>
+<p><strong>抓取任务（Grasp）</strong>：
+- Lab 1：100%（Cup）、20%（Box）、0%（Cup）、20%（Box）
+- Lab 2：100%、10%、0%、10%、70%、10%
+- 平均：<strong>100%</strong>（Cup），<strong>65%</strong>（整体）</p>
+<p><strong>带物体到达（Reach w/ Obj.）</strong>：
+- Lab 1：20%（Cup）、70%（Box）
+- Lab 2：100%、60%、20%、10%、70%、70%
+- 平均：<strong>60%</strong></p>
+<p><strong>拾取放置（Pick-&amp;-Place）</strong>：
+- Lab 1：20%（Cup）、10%（Box）
+- Lab 2：100%、10%、0%、10%、70%、10%
+- 平均：<strong>20%</strong></p>
+<p><strong>与基线对比</strong>：
+- Octo模型（Lab 1 Avg）：20%（Grasp），20%（Reach），0%（Pick-&amp;-Place）
+- V-JEPA 2-AC（Lab 1 Avg）：100%，70%，15%</p>
+<p>V-JEPA 2-AC在所有任务上显著优于Octo基线。</p>
+<h3 id="44">4.4 视频问答</h3>
+<p><strong>与图像编码器对比</strong>（冻结编码器设置）：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>参数量</th>
+<th>PerceptionTest</th>
+<th>MVP</th>
+<th>TempCompass</th>
+<th>TemporalBench</th>
+<th>TVBench</th>
+<th>TOMATO</th>
+<th>MVBench</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DINOv2 ViT-g</td>
+<td>1.1B</td>
+<td>45.7</td>
+<td>67.1</td>
+<td>22.0</td>
+<td>62.3</td>
+<td>26.8</td>
+<td>37.6</td>
+<td>22.0</td>
+</tr>
+<tr>
+<td>SigLIP2 ViT-g</td>
+<td>1.1B/7B</td>
+<td>48.1</td>
+<td>72.4</td>
+<td>26.2</td>
+<td>66.8</td>
+<td>25.7</td>
+<td>48.7</td>
+<td>33.2</td>
+</tr>
+<tr>
+<td>PE ViT-G</td>
+<td>1.9B/7B</td>
+<td>49.1</td>
+<td>72.3</td>
+<td>26.7</td>
+<td>67.0</td>
+<td>27.5</td>
+<td>51.6</td>
+<td>34.0</td>
+</tr>
+<tr>
+<td>V-JEPA 2 ViT-g512</td>
+<td>1B/7B</td>
+<td><strong>52.3</strong></td>
+<td><strong>72.0</strong></td>
+<td><strong>31.1</strong></td>
+<td><strong>69.2</strong></td>
+<td><strong>33.3</strong></td>
+<td><strong>55.9</strong></td>
+<td><strong>37.0</strong></td>
+</tr>
+</tbody>
+</table>
+<p>V-JEPA 2在所有时序推理基准上显著优于图像编码器。</p>
+<p><strong>扩展数据后达到SOTA</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>参数量</th>
+<th>PerceptionTest</th>
+<th>MVP</th>
+<th>TempCompass</th>
+<th>TemporalBench</th>
+<th>TVBench</th>
+<th>TOMATO</th>
+<th>MVBench</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>InternVL 2.5</td>
+<td>360M/7B</td>
+<td>68.9</td>
+<td>30.9</td>
+<td>68.3</td>
+<td>24.3</td>
+<td>20.4</td>
+<td>61.6</td>
+<td>72.6</td>
+</tr>
+<tr>
+<td>LLaVA-NeXT</td>
+<td>1B/7B</td>
+<td>46.1</td>
+<td>20.2</td>
+<td>67.9</td>
+<td>20.4</td>
+<td>31.5</td>
+<td>46.0</td>
+<td>67.0</td>
+</tr>
+<tr>
+<td>Qwen2.5VL</td>
+<td>1B/7B</td>
+<td>49.7</td>
+<td>70.5</td>
+<td>36.7</td>
+<td>71.7</td>
+<td>24.5</td>
+<td>24.6</td>
+<td>30.5</td>
+</tr>
+<tr>
+<td>PLM 8B</td>
+<td>1B/8B</td>
+<td>56.7</td>
+<td>82.7</td>
+<td>39.7</td>
+<td>72.7</td>
+<td>28.3</td>
+<td>33.2</td>
+<td>63.5</td>
+</tr>
+<tr>
+<td>V-JEPA 2 ViT-g384</td>
+<td>1B/8B</td>
+<td><strong>59.5</strong></td>
+<td><strong>84.0</strong></td>
+<td><strong>44.5</strong></td>
+<td><strong>76.9</strong></td>
+<td><strong>36.7</strong></td>
+<td><strong>40.3</strong></td>
+<td>60.6</td>
+</tr>
+</tbody>
+</table>
+<p>V-JEPA 2在大多数基准上达到SOTA，特别是在需要时序理解的任务上表现突出。</p>
+<h2 id="5">5. 消融实验与分析</h2>
+<h3 id="51">5.1 扩展因素消融</h3>
+<p><strong>四大扩展因素的独立贡献</strong>（6个理解任务的平均准确率）：</p>
+<ul>
+<li>基线（ViT-L/16，2M数据）：<strong>84.2%</strong></li>
+<li>+数据扩展（22M）：<strong>85.2%</strong>（+1.0点）</li>
+<li>+模型扩展（ViT-g/16）：<strong>86.7%</strong>（+1.5点）</li>
+<li>+训练时长扩展（252K步）：<strong>87.5%</strong>（+0.8点）</li>
+<li>+分辨率扩展（384×384，64帧）：<strong>88.2%</strong>（+0.7点）</li>
+</ul>
+<p>所有因素结合提升4.0点，验证了大规模自监督学习的有效性。</p>
+<h3 id="52">5.2 数据筛选的影响</h3>
+<p><strong>未筛选vs筛选的YT-Temporal-1B数据</strong>（ViT-L/16模型）：</p>
+<table>
+<thead>
+<tr>
+<th>训练数据</th>
+<th>IN1K</th>
+<th>COIN</th>
+<th>SSv2</th>
+<th>K400</th>
+<th>平均</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>YT1B未筛选</td>
+<td>80.6</td>
+<td>83.2</td>
+<td>79.9</td>
+<td>82.9</td>
+<td>-</td>
+</tr>
+<tr>
+<td>YT1B筛选</td>
+<td>80.8</td>
+<td><strong>86.5</strong></td>
+<td><strong>73.1</strong></td>
+<td><strong>84.6</strong></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Mixed+YT1B未筛选</td>
+<td><strong>82.9</strong></td>
+<td>86.25</td>
+<td><strong>73.3</strong></td>
+<td>83.0</td>
+<td>-</td>
+</tr>
+<tr>
+<td>VM22M</td>
+<td><strong>82.9</strong></td>
+<td><strong>86.0</strong></td>
+<td>72.8</td>
+<td><strong>83.7</strong></td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<p>筛选后的数据在外观任务（COIN，K400）上提升明显，在混合数据集中表现更均衡。</p>
+<h3 id="53">5.3 训练时长和分辨率的影响</h3>
+<p><strong>不同训练阶段的性能</strong>（ViT-g模型）：</p>
+<table>
+<thead>
+<tr>
+<th>训练阶段</th>
+<th>IN1K</th>
+<th>COIN</th>
+<th>SSv2</th>
+<th>K400</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Phase 1（epoch 800，无cooldown）</td>
+<td>83.8</td>
+<td>89.1</td>
+<td>75.1</td>
+<td>85.8</td>
+</tr>
+<tr>
+<td>Phase 2（256×256分辨率）</td>
+<td>84.6</td>
+<td><strong>90.7</strong></td>
+<td>75.3</td>
+<td>86.6</td>
+</tr>
+<tr>
+<td>Phase 2（384×384分辨率）</td>
+<td><strong>85.1</strong></td>
+<td>90.2</td>
+<td><strong>76.5</strong></td>
+<td><strong>87.3</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Cooldown阶段（64帧，384×384分辨率）贡献超过1个点的提升。</p>
+<h3 id="54">5.4 视频时长对评估的影响</h3>
+<p>在评估时增加视频时长显著提升性能（ViT-g/256模型）：</p>
+<table>
+<thead>
+<tr>
+<th>帧数</th>
+<th>平均准确率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8</td>
+<td>76.8%</td>
+</tr>
+<tr>
+<td>16</td>
+<td>79.6%</td>
+</tr>
+<tr>
+<td>32</td>
+<td>83.3%</td>
+</tr>
+<tr>
+<td>64</td>
+<td><strong>85.7%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>从16帧增加到64帧提升6.1个点，验证了更长时序上下文的价值。</p>
+<h3 id="55">5.5 世界模型的相机位置敏感性</h3>
+<p>V-JEPA 2-AC推断的动作坐标轴对相机位置敏感：</p>
+<ul>
+<li>在$35°$到$85°$范围内测试不同相机位置</li>
+<li>旋转误差随相机位置线性增加</li>
+<li>需要在多个相机位置进行校准以获得鲁棒性</li>
+</ul>
+<h2 id="6">6. 局限性与挑战</h2>
+<h3 id="61">6.1 相机位置依赖</h3>
+<p>V-JEPA 2-AC世界模型对相机位置敏感，推断的动作坐标轴会随相机位置变化而旋转。理想情况下，模型应该学习与相机位置无关的坐标系。</p>
+<p><strong>影响</strong>：
+- 需要手动尝试不同相机位置
+- 在实际部署中需要额外的相机校准
+- 限制了零样本泛化能力</p>
+<h3 id="62">6.2 图像目标表达</h3>
+<p>当前V-JEPA 2-AC使用图像作为目标表达，适合简单操作任务，但对于复杂任务存在局限：</p>
+<p><strong>限制</strong>：
+- 难以表达需要子目标的复杂任务
+- 语言目标可能更自然和通用
+- 需要扩展模型以接受语言条件输入</p>
+<h3 id="63">6.3 长时域规划</h3>
+<p>长时域规划面临多个挑战：</p>
+<ol>
+<li><strong>误差累积</strong>：自回归预测的精度随展开步数下降</li>
+<li><strong>搜索空间爆炸</strong>：规划时域线性增加导致动作轨迹数量指数增长</li>
+<li><strong>计算成本</strong>：需要大量采样和优化迭代</li>
+</ol>
+<h3 id="64">6.4 模型规模限制</h3>
+<p>当前V-JEPA 2模型最大为1B参数，而前沿视觉编码器已达到20B参数规模。需要进一步研究可扩展的预训练配方以达到更大规模。</p>
+<h3 id="65">6.5 数据集特定性</h3>
+<ul>
+<li><strong>EK100局限</strong>：动作预测基准限定在厨房环境和固定动作类别</li>
+<li><strong>泛化能力未知</strong>：不清楚模型能否泛化到训练集外的动作类别和环境</li>
+</ul>
+<h2 id="7">7. 未来方向与展望</h2>
+<h3 id="71">7.1 语言条件世界模型</h3>
+<p>将V-JEPA 2-AC扩展为接受语言目标，使机器人能够将语言嵌入V-JEPA 2表征空间，实现更通用的任务规范。</p>
+<p><strong>潜在方法</strong>：
+- 与语言模型对齐（如Section 7的VidQA方法）
+- 多模态融合架构
+- 语言引导的规划</p>
+<h3 id="72">7.2 层次化世界模型</h3>
+<p>开发能够在多个时空尺度进行预测的层次化模型：</p>
+<p><strong>目标</strong>：
+- 不同抽象层次的预测能力
+- 支持长时域复杂任务规划
+- 减少误差累积</p>
+<h3 id="73">7.3 更大规模预训练</h3>
+<p>扩展V-JEPA 2到20B参数级别，参考前沿视觉编码器的扩展规律。</p>
+<p><strong>挑战</strong>：
+- 需要可持续的性能提升
+- 训练效率和计算资源
+- 数据质量和数量</p>
+<h3 id="74">7.4 更高效的规划算法</h3>
+<p>改进规划方法以减少计算成本：</p>
+<p><strong>方向</strong>：
+- 梯度引导的规划（而非采样优化）
+- 前馈策略学习（在世界模型想象中初始化）
+- 混合方法结合模型预测控制和策略学习</p>
+<h3 id="75">7.5 真实世界部署</h3>
+<p>当前工作专注于16秒内的预测任务，未来需要：</p>
+<p><strong>扩展</strong>：
+- 支持更长时域的任务
+- 处理需要子目标的复杂任务
+- 提高对环境变化的鲁棒性</p>
+<h2 id="8">8. 关键技术细节</h2>
+<h3 id="81-3d-rotary-position-embedding">8.1 3D Rotary Position Embedding</h3>
+<p>V-JEPA 2使用3D-RoPE而非绝对位置编码：</p>
+<p><strong>设计</strong>：
+- 将特征维度划分为三个近似相等的段（时间、高度、宽度轴）
+- 对每个段独立应用1D旋转
+- 相比绝对sincos编码稳定大模型训练</p>
+<p><strong>优势</strong>：
+- 更好的位置信息表达
+- 支持可变分辨率
+- 训练更稳定</p>
+<h3 id="82-mask">8.2 Mask策略</h3>
+<p><strong>空间mask</strong>：
+- 比例范围：$[0.15,0.7]$
+- 长宽比：$[0.75,1.5]$
+- 使用tubelet size $2×16×16$</p>
+<p><strong>时间mask</strong>：
+- 比例范围：$[1.0,1.0]$（全时间覆盖）
+- 确保预测器需要利用时序信息</p>
+<h3 id="83">8.3 渐进式分辨率训练</h3>
+<p>分三阶段逐步提升分辨率和视频时长：</p>
+<p><strong>Warmup（12K步）</strong>：
+- 分辨率：$16×256×256$
+- 学习率：线性增加到峰值</p>
+<p><strong>主训练（228K步）</strong>：
+- 分辨率：$16×256×256$
+- 学习率：恒定</p>
+<p><strong>Cooldown（12K步）</strong>：
+- 分辨率：$64×384×384$
+- 学习率：线性衰减</p>
+<p>这种策略实现8倍加速，同时保持最终高分辨率性能。</p>
+<h3 id="84-cross-entropy-method">8.4 Cross-Entropy Method规划</h3>
+<p>V-JEPA 2-AC使用CEM进行模型预测控制：</p>
+<p><strong>算法流程</strong>：
+1. 初始化高斯分布序列（零均值、单位方差）
+2. 采样动作轨迹候选
+3. 使用世界模型评估能量函数 $\mathcal{E}(\hat{a}_{1:T};z_{k},s_{k},z_{g})=\|\hat{z}_{T}-z_{g}\|_{1}$
+4. 更新高斯分布参数（朝向低能量区域）
+5. 重复多次迭代后选择最优动作
+6. 执行第一个动作后重新规划</p>
+<p><strong>参数</strong>：
+- 采样数：80（grasp/reach）、800（pick-and-place）
+- 优化迭代：10步
+- 规划时域：$T=1$
+- 时间成本：16秒/动作</p>
+<h3 id="85-attentive-probe">8.5 Attentive Probe</h3>
+<p>对冻结的V-JEPA 2编码器训练4层attentive probe进行分类：</p>
+<p><strong>架构</strong>：
+- 4个Transformer块
+- 最后一层使用cross-attention（可学习query token）
+- 从视频采样多个片段并平均分类logits</p>
+<p><strong>优势</strong>：
+- 相比线性probe更强的表达能力
+- 保持编码器冻结确保公平对比
+- 适应不同下游任务</p>
+<h3 id="86">8.6 视频指令调优</h3>
+<p>V-JEPA 2与大语言模型对齐采用三阶段训练：</p>
+<p><strong>Stage 1（图像投影器）</strong>：
+- 训练V-JEPA 2到LLM的投影层
+- 使用图像字幕数据</p>
+<p><strong>Stage 2（大规模视频字幕）</strong>：
+- 在大规模视频字幕数据上微调
+- 保持V-JEPA 2编码器冻结或微调</p>
+<p><strong>Stage 3（视频问答）</strong>：
+- 在视频问答数据上进一步微调
+- 使用MLP投影器（无pooling）</p>
+<p><strong>结果</strong>：
+- 微调V-JEPA 2编码器相比冻结带来整体性能提升
+- 在时序推理任务上显著优于图像编码器</p>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const notice = document.createElement('div');
+    notice.className = 'copy-notice';
+    notice.innerHTML = '💡 按 Ctrl+A 全选，Ctrl+C 复制，粘贴到飞书';
+    document.body.appendChild(notice);
+
+    setTimeout(() => {
+        notice.style.transition = 'opacity 1s';
+        notice.style.opacity = '0';
+        setTimeout(() => notice.remove(), 1000);
+    }, 5000);
+});
+</script>
+</body>
+</html>

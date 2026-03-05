@@ -185,8 +185,80 @@ bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -upl
    ```
 
    **步骤 3.4：生成带截图的 HTML**
+
+   **⚠️ 重要：必须使用 v3 脚本（修复公式被误解析问题）**
+
+   ```bash
+   python3 scripts/md_to_feishu_html_v3.py <name>.md <name>_with_images.html
+   ```
+
+   **v3 脚本改进**（2026-03-05）：
+   1. ✅ **公式保护机制**：转换前保护所有公式，避免被 Markdown 误解析
+   2. ✅ **修复下标问题**：公式内的 `_` 不会被误解析为斜体（`<em>`）
+   3. ✅ **支持双美元符号**：`$$...$$` 块级公式正确渲染
+   4. ✅ **MathJax 3.2 配置**：正确支持行内和块级公式
+
+   **工作原理**：
+   ```
+   原始 MD 
+     ↓ 
+   保护公式（替换为 HTML 注释占位符）
+     ↓ 
+   Markdown 转 HTML（不会处理 HTML 注释）
+     ↓ 
+   恢复公式（占位符替换回公式）
+     ↓ 
+   最终 HTML（公式完整无损）
+   ```
+
+   **MathJax 配置（已自动包含在 v3 脚本）**：
+   ```javascript
+   window.MathJax = {
+       tex: {
+           inlineMath: [['$', '$'], ['\\(', '\\)']],      // 行内公式
+           displayMath: [['$$', '$$'], ['\\[', '\\]']],   // 块级公式
+           processEscapes: true,
+           processEnvironments: true
+       },
+       chtml: {
+           scale: 0.9,
+           matchFontHeight: false
+       }
+   };
+   ```
+
+   **常见问题修复**：
+   
+   **问题 1：公式内的下标被误解析**
+   - ❌ 错误：`$\bar{E}_{\phi}$` → `$\bar{E}<em>{\phi}$</em>`
+   - ✅ 正确：使用 v3 脚本自动修复
+
+   **问题 2：长公式被截断**
+   - 现象：Teacher-forcing损失公式显示不完整
+   - 原因：Markdown 库解析问题
+   - 解决：v3 脚本的公式保护机制自动解决
+
+   **问题 3：$$...$$ 不被识别**
+   - 检查：MathJax 配置中 `displayMath: [['$$', '$$'], ...]`
+   - 确认：v3 脚本已包含正确配置
+
+   **输出结果**：
    - 生成 `<name>_with_images.html` - 图片Base64嵌入
    - 从 `<name>.md` 生成，自动嵌入 figures/ 中的图片
+   - 所有公式正确渲染，无误解析
+   - 自动在浏览器中打开预览
+
+   **验证公式质量**（可选）：
+   ```bash
+   # 检查公式数量和格式
+   python3 scripts/md_to_feishu_html_v3.py <name>.md
+   # 会输出：
+   # 📊 公式统计：
+   #    - 行内公式（$...$）：42 个
+   #    - 块级公式（$$...$$）：4 个
+   #    - 总计：46 个
+   ```
+
 
    **步骤 3.5：生成飞书上传版本**
    - 生成 `<name>_feishu.md` - 图片改为文字标注
