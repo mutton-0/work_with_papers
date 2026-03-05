@@ -7,6 +7,33 @@ description: 自动分析论文：输入单个或多个 PDF 链接，自动下�
 
 自动化论文处理流程：接收单个或多个 PDF 链接，下载论文，自动提取论文标题并生成简短模型名作为文件夹名称和文件名称，创建标准化目录结构，并辅助生成完整的分析报告。
 
+## ⚠️ 重要执行原则
+
+### 1. 自动执行，不询问确认
+- ✅ 分析过程一律**自动执行**，不询问用户确认
+- ✅ 下载、创建目录、生成文件都自动完成
+- ✅ 检测和修复 HTML 也自动执行
+
+### 2. 后台验证，不弹窗
+- ❌ **不要使用 `open` 命令打开 HTML 文件**（会弹窗干扰用户）
+- ✅ 使用脚本后台验证 Mermaid 渲染
+- ✅ 只在发现无法自动修复的问题时才报告给用户
+
+### 3. 静默处理流程
+```bash
+# ❌ 错误示例：会弹窗
+open analyse.html
+
+# ✅ 正确示例：后台验证
+python3 scripts/validate_single_mermaid.py analyse.html
+
+# 如果发现问题，自动修复
+if [ $? -ne 0 ]; then
+    # 自动修复，不弹窗
+    python3 scripts/fix_single_mermaid.py analyse.html <block_num>
+fi
+```
+
 ## 功能
 
 - 支持单个或批量 PDF 链接输入
@@ -98,22 +125,169 @@ bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -upl
    - 创建目录结构
    - 下载 PDF
 
-3. **生成的目录结构**
+3. **完整的分析流程**
+
+   **步骤 3.1：提取关键 Figure 和 Table 截图**
+   ```bash
+   python3 scripts/extract_key_figures.py \
+       <pdf_path> \
+       <analysis_dir>/figures \
+       200 \  # DPI
+       15     # 最低分数（只提取重要Figure）
+   ```
+
+   **步骤 3.2：生成中文阅读笔记（带图片引用）**
+   - 生成 `<name>.md` - 包含 `![Figure X](figures/figureX.png)` 引用
+   - 8章完整结构
+   - 在关键位置嵌入Figure引用
+
+   **步骤 3.3：生成中文 Mermaid 架构图（关键注意事项）**
+
+   生成 `<name>.html` - Mermaid 流程图
+
+   **⚠️ 生成时必须遵守的铁律**：
+
+   **Mermaid 节点中完全不使用数学公式**：
+   - ❌ 任何下标 `_`
+   - ❌ 任何上标 `^`
+   - ❌ 任何花括号 `{}`
+   - ❌ 任何 LaTeX 命令
+
+   **生成策略**：
+   - ✅ 节点使用纯文字：`[基础策略]`, `[数据收集]`, `[价值函数V]`
+   - ✅ 复杂公式放在 `<div class="description">` 中：
+     ```html
+     <div class="description">
+         策略表示为 $\pi_\theta$，价值函数为 $V_{sim}(s)$
+     </div>
+     ```
+   - ✅ 在图的上方或下方添加符号说明
+
+   **检测问题图数量**：
+   - 如果检测出 > 3 个问题图：建议**重新生成**，而非逐个修复
+   - 如果检测出 ≤ 3 个问题图：逐个修复即可
+
+   **生成后立即验证**（不弹窗）：
+   ```bash
+   python3 scripts/validate_single_mermaid.py <name>.html
+
+   # 如果发现问题：
+   if [ $? -ne 0 ]; then
+       问题图数=$(统计)
+       if [ $问题图数 > 3 ]; then
+           # 重新生成（更简化的节点文字）
+           重新生成
+       else
+           # 逐个修复
+           python3 scripts/fix_single_mermaid.py <name>.html <block_num>
+       fi
+   fi
+   ```
+
+   **步骤 3.4：生成带截图的 HTML**
+   - 生成 `<name>_with_images.html` - 图片Base64嵌入
+   - 从 `<name>.md` 生成，自动嵌入 figures/ 中的图片
+
+   **步骤 3.5：生成飞书上传版本**
+   - 生成 `<name>_feishu.md` - 图片改为文字标注
+   - 格式：`> **💡 原文Fig X**: 描述`
+
+   **步骤 3.5.5：验证 `_with_images.html` 质量（新增）**
+
+   **必须验证**：
+   ```bash
+   # 验证 HTML 中是否包含图片
+   python3 scripts/validate_with_images_html.py <name>_with_images.html
+
+   # 验证 figures 目录截图质量
+   python3 scripts/validate_figure_quality.py figures/
+   ```
+
+   **验证标准**：
+   1. ✅ HTML 包含 Base64 图片（`<img src="data:image/png;base64,...">`）
+   2. ✅ 图片数量与 figures/ 一致
+   3. ✅ 单个图片 < 2MB（避免整页截图）
+   4. ✅ 图片尺寸合理（不是 1700x2200 这种整页尺寸）
+   5. ✅ 宽高比正常（0.3 < ratio < 3.0）
+
+   **如果验证失败**：
+   - **无图片** → 不合格！必须修复：
+     1. 检查 figures/ 是否有截图
+     2. 如无截图：调低筛选分数（尝试 10-15-20）
+     3. 如有截图但未引用：重新生成 `<name>.md` 添加图片引用
+     4. 重新生成 `<name>_with_images.html`
+   - **图片过大** → 重新提取，提高筛选分数（25-30）
+   - **图片数量不一致** → 检查 MD 引用是否完整
+
+   **重要原则**：
+   - ❌ `_with_images.html` 没有图片 = 不合格
+   - ✅ 必须包含至少1张 Figure 或 Table 截图
+   - ✅ 如果论文确实无图，调低筛选分数重试（10分）
+
+   **步骤 3.6：清理临时文件（强制执行）**
+
+   **必须清理**：
+   ```bash
+   # 删除所有备份文件
+   find <task_dir>/ -type f \( \
+       -name "*.backup*" \
+       -o -name "*before_fix*" \
+       -o -name "*.original" \
+       -o -name "*.bak" \
+   \) -delete
+
+   # 删除 .DS_Store
+   find <task_dir>/ -name ".DS_Store" -delete
+
+   # 删除临时缓存
+   rm .need_fix.json .scan_projects.json .temp_rename -rf 2>/dev/null
+
+   echo "✅ 已清理临时文件"
+   ```
+
+   **analysis 目录最终状态**：
+   ```
+   analysis/
+   ├── figures/                    # Figure截图目录
+   │   ├── figure1.png
+   │   ├── figure2.png
+   │   └── figures_index.md
+   ├── <name>.md                   # 原始笔记（带图）
+   ├── <name>.html                 # Mermaid架构图
+   ├── <name>_with_images.html     # 带截图HTML
+   └── <name>_feishu.md            # 飞书版本
+   ```
+
+   **只保留这些文件，其他全部删除**
+
+4. **最终的目录结构**
    ```
    <task_dir>/<简短模型名>/
    ├── .claude/
-   │   └── SKILL.md                # 执行指导
+   │   └── SKILL.md                    # 执行指导
    ├── download_ref/
-   │   └── <arxiv-id>.pdf          # 下载的 PDF
+   │   └── <arxiv-id>.pdf              # 下载的 PDF
    └── analysis/
-       ├── after_read_paper.md     # 阅读笔记（待生成）
-       └── analyse.html            # 架构图（待生成）
+       ├── figures/                     # Figure 和 Table 截图
+       │   ├── figure1.png
+       │   ├── figure2.png
+       │   ├── table1.png
+       │   └── figures_index.md
+       ├── <name>.md                    # 阅读笔记（带图片引用）⭐
+       ├── <name>.html                  # Mermaid 架构图⭐
+       ├── <name>_with_images.html      # 带截图HTML（Base64）⭐
+       └── <name>_feishu.md             # 飞书上传版本⭐
    ```
 
+   **4个核心文件说明**：
+   1. **`<name>.md`**: 原始阅读笔记，包含 `![Figure](figures/figureX.png)` 真实图片引用
+   2. **`<name>.html`**: Mermaid 交互式流程图，纯流程图无截图
+   3. **`<name>_with_images.html`**: 基于 `<name>.md` 生成，图片Base64嵌入，用于本地查看
+   4. **`<name>_feishu.md`**: 基于 `<name>.md` 生成，图片改为 `> **💡 原文Fig X**: 描述`，用于飞书上传
+
    **注意**：
-   - 文件夹名称：使用简短模型名（如 `V-JEPA 2/`、`Alpamayo-R1/`、`SAM 3/`）
-   - Markdown 文件名：`after_read_paper.md`（标准统一名称）
-   - HTML 文件名：`analyse.html`（标准统一名称）
+   - 文件夹名称：使用简短模型名（如 `SGFT/`、`TRANSIC/`、`DriveVLA-W0/`）
+   - 所有文件名都使用项目名称（如 `SGFT.md`, `SGFT.html`）
    - Markdown 内的一级标题使用完整论文标题
 
 4. **支持的 URL 格式**
@@ -602,15 +776,46 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 **2. Table截图规范**
 
 **截图范围**：
-- ✅ **表注文字（上方）**：通常格式为"Table X: 描述文字"
-- ✅ **表格内容（下方）**：实际的数据表格
-- ✅ 从表注开始截取到表格底部
-- ❌ 不包含表格下方的正文段落
+- ✅ **表格内容**：实际的数据表格（横竖线构成）
+- ✅ **表注文字**：通常格式为"Table X: 描述文字"
+- ⚠️ **表注位置可能在上方或下方**（需要通过识别表格横竖线确认）
 
 **识别方法**：
-- 查找"Table X:"标注
-- 向下查找对应的表格内容
-- 截取：表注 + 表格
+1. 查找"Table X:"标注
+2. **识别表格位置**：
+   - 检测横竖线（表格特征）
+   - 表格可能在表注**上方**或**下方**
+3. **截取策略**：
+   - 如果表格在上方：截取 **表格 + 下方表注**
+   - 如果表格在下方：截取 **上方表注 + 表格**
+4. ❌ 不包含表格上下的正文段落
+
+**表格识别特征**：
+- 横线：`─`, `━`, `|`, 连续的 `-` 或 `_`
+- 竖线：`│`, `┃`, `|`
+- 表格框架：`┌`, `└`, `┐`, `┘`, `├`, `┤`
+- 连续的表格行（多行文字对齐排列）
+
+**实现建议（Python）**：
+```python
+import re
+
+def has_table_structure(text):
+    """检测文本块是否包含表格"""
+    # 方法1: 检测横竖线字符
+    if re.search(r'[─━│┃├┤┬┴┼]', text):
+        return True
+
+    # 方法2: 检测连续的竖线分隔
+    lines = text.split('\n')
+    pipe_lines = [l for l in lines if l.count('|') >= 2]
+    if len(pipe_lines) >= 3:  # 至少3行有竖线 = 表格
+        return True
+
+    return False
+
+# 确定表格位置后，截取表格+最近的"Table X:"标注
+```
 
 **3. 质量要求**
 
@@ -655,14 +860,65 @@ python3 scripts/extract_key_figures.py \
     论文.pdf \
     analysis/figures \
     200 \  # DPI
-    15     # 最低分数（只提取重要Figure）
+    15     # 最低分数（只提取重要Figure，范围5-30）
+```
+
+**筛选分数建议**：
+- **5-10分**：非常宽松，提取几乎所有 Figure（用于找不到图时兜底）
+- **15分**：宽松，提取较多 Figure（推荐首次尝试）
+- **20分**：标准，提取主要 Figure
+- **25分**：严格，只提取最关键的 Framework 图
+- **30分**：极严格，可能漏掉一些有用的图
+
+**渐进式提取策略**：
+```bash
+# 1. 首次尝试：标准分数
+python3 scripts/extract_key_figures.py 论文.pdf analysis/figures 200 15
+
+# 2. 如果无图：降低到10
+python3 scripts/extract_key_figures.py 论文.pdf analysis/figures 200 10
+
+# 3. 仍无图：降低到5（几乎提取所有）
+python3 scripts/extract_key_figures.py 论文.pdf analysis/figures 200 5
+
+# 4. 还无图：手动提取关键图
+# 查找包含论文标题关键词或方法名的图片
 ```
 
 **工作原理**：
-- 智能识别包含"framework"、"architecture"关键词的Figure
+- **关键词检测**（已更新）：
+  - 架构类：framework, architecture, pipeline, diagram
+  - 领域类：sim-to-real, reality gap, transfer（新增）
+  - 方法类：method, workflow, flowchart
+  - **论文标题关键词**：例如 "SGFT", "TRANSIC", "DriveVLA"（新增）
 - 自动定位图片和图注的位置
-- 精确截取（图片+图注），不包含周围文字
+- **精确截取**：只包含图片+图注，不包含周围正文
 - 自动去重，选择最佳版本
+- **前3个Figure优先**：通常 Figure 1-3 包含架构图（新增）
+
+**检测规则改进**（2026-03-05）：
+1. ✅ 图片包含论文标题关键词 → 可能是流程图
+2. ✅ 图片包含方法名或简称 → 可能是流程图
+3. ✅ 图注包含 "sim-to-real", "reality gap" → 领域关键图
+4. ✅ 前3个 Figure 自动加分（通常是主要架构图）
+
+**提取后必须验证质量**：
+```bash
+python3 scripts/validate_figure_quality.py analysis/figures/
+```
+
+**验证内容**：
+1. ✅ 每张图片大小 < 2MB（避免整页截图）
+2. ✅ 尺寸不是整页（不是 1700x2200 这种）
+3. ✅ 宽高比正常（0.3 < ratio < 3.0）
+4. ✅ 分辨率足够（≥ 300px 宽）
+
+**如果验证失败**：
+```bash
+# 重新提取，提高筛选分数
+rm -rf analysis/figures
+python3 scripts/extract_key_figures.py 论文.pdf analysis/figures 200 25
+```
 
 **存储路径**：
 ```
@@ -712,6 +968,187 @@ analysis/figures/
 - 只嵌入figure*.png和table*.png
 - 跳过equation*.png和reference*.png
 
+---
+
+## 📄 生成 4 个文件的详细说明
+
+### 文件 1: `<name>.md` - 原始阅读笔记（带图片引用）
+
+**内容要求**：
+- 8章完整结构
+- 中文撰写（核心术语保留英文）
+- **必须包含 Figure 和 Table 引用**
+
+**Figure 引用格式**：
+```markdown
+## 2. 模型架构
+
+### 2.1 整体框架
+
+![Figure 1: 模型整体架构](figures/figure1.png)
+*图1：模型整体架构图，展示了视觉编码器、语言模型和融合模块*
+
+模型采用...（文字说明）
+
+![Figure 2: 详细框架](figures/figure2.png)
+*图2：各模块的详细连接关系和数据流*
+```
+
+**引用时机**：
+- 模型架构章节：引用架构图（Framework、Architecture）
+- 实验结果章节：引用性能对比图、结果表格
+- 消融实验章节：引用消融结果表
+
+**注意**：
+- 图片路径使用相对路径：`figures/figureX.png`
+- 必须添加中文图注说明（斜体）
+- 图注格式：`*图X：描述*`
+
+---
+
+### 文件 2: `<name>.html` - Mermaid 架构流程图
+
+**内容**：
+- 纯 Mermaid 交互式流程图
+- 不包含 PDF 截图
+- 所有节点标签中文化
+
+**生成后必须执行的检查和修复**：
+```bash
+# 1. 后台验证（不弹窗）
+python3 scripts/validate_single_mermaid.py <name>.html
+
+# 2. 如有问题，逐图修复
+if [ $? -ne 0 ]; then
+    # 获取问题图编号
+    problem_blocks=$(检测输出)
+
+    # 逐个修复
+    for block in $problem_blocks; do
+        python3 scripts/fix_single_mermaid.py <name>.html $block
+        python3 scripts/validate_single_mermaid.py <name>.html $block
+    done
+fi
+
+# 3. 清理备份文件
+find analysis/ -name "*.backup*" -delete
+```
+
+---
+
+### 文件 3: `<name>_with_images.html` - 带截图的完整HTML
+
+**⚠️ 重要：内容必须与 `<name>.md` 一致**
+
+**生成方式**：
+```bash
+python3 scripts/md_to_feishu_html.py <name>.md <name>_with_images.html
+```
+
+**功能**：
+- **直接读取 `<name>.md`** 作为源文件
+- 将所有 `![...](figures/figureX.png)` 转换为 `<img src="data:image/png;base64,...">`
+- 公式用 MathJax 渲染
+- 文字内容完全相同（标题、章节、段落、公式）
+- 生成单文件 HTML（无需外部图片）
+
+**内容一致性**：
+- ✅ `<name>_with_images.html` = `<name>.md` 的 HTML 版本 + Base64 图片
+- ✅ 文字、章节、公式完全相同
+- ✅ 唯一区别：图片从文件引用变为 Base64 嵌入
+
+**用途**：
+- 本地查看（完整版，带所有图表）
+- 离线分享（单文件，无需图片文件）
+- 打印输出
+
+**大小**：通常 0.5-5 MB（取决于图片数量和大小）
+
+**验证内容一致性**：
+```bash
+# 检查 HTML 是否真的包含图片
+python3 scripts/validate_with_images_html.py <name>_with_images.html
+
+# 应该输出：
+✅ 包含 X 个图片（X 应该等于 <name>.md 中的图片引用数量）
+```
+
+**生成后必须验证**：
+```bash
+python3 scripts/validate_with_images_html.py <name>_with_images.html
+```
+
+**验证内容**：
+1. ✅ HTML 中是否包含 Base64 图片（`data:image/png;base64,...`）
+2. ✅ 图片数量是否与 figures/ 目录一致
+3. ✅ 每张图片大小是否合理（< 2MB，避免整页截图）
+4. ✅ 图片尺寸是否合理（不是 1700x2200 这种整页尺寸）
+
+**验证输出示例**：
+```
+✅ 包含 2 个合格图片
+   - 图片1: 0.20 MB (1101x721px)
+   - 图片2: 0.40 MB (1101x1102px)
+```
+
+**如果验证失败**：
+- `❌ 未找到图片` → 检查 `<name>.md` 是否有 `![Figure](figures/...)`
+- `⚠️ 图片过大` → 重新提取 figures，提高筛选分数（25-30）
+
+---
+
+### 文件 4: `<name>_feishu.md` - 飞书上传版本
+
+**生成方式**：
+```bash
+python3 scripts/generate_three_formats.py <pdf_path> <analysis_dir>
+```
+
+**转换规则**：
+
+**图片引用 → 文字标注**：
+```markdown
+<!-- 原始 MD -->
+![Figure 2: Framework架构](figures/figure2.png)
+*图2：SGFT框架详细说明*
+
+<!-- 转换为 feishu MD -->
+> **💡 原文Fig 2**: SGFT框架详细说明
+```
+
+**Table 引用 → 文字标注**：
+```markdown
+<!-- 原始 MD -->
+![Table 1: 性能对比](figures/table1.png)
+*表1：各方法的性能对比结果*
+
+<!-- 转换为 feishu MD -->
+> **📊 原文Table 1**: 各方法的性能对比结果
+```
+
+**保留内容**：
+- ✅ 所有文字说明
+- ✅ 所有 LaTeX 公式（飞书支持）
+- ✅ 章节结构
+
+**移除内容**：
+- ❌ 图片引用 `![...](...)`
+- ❌ Equation 截图引用（公式已保留LaTeX）
+- ❌ Reference 截图引用
+
+**质量验证**：
+```bash
+python3 scripts/validate_feishu_md.py <name>_feishu.md
+
+# 如有问题自动修复
+python3 scripts/fix_feishu_md.py <name>_feishu.md
+```
+
+**用途**：
+- 导入到飞书云文档
+- 公式能正常渲染
+- 图表用文字标注位置，手动上传图片
+
 #### 语言要求：必须使用中文
 
 **重要**: 生成的 `after_read_paper.md` 阅读笔记**必须使用中文**撰写。
@@ -732,20 +1169,68 @@ analysis/figures/
 - 维度表示：使用 `×` 而非空格或 `\times`
 - 注意：等号、加减号等运算符两侧也不要有空格（如 `$a=b+c$` 而非 `$a = b + c$`）
 
-#### HTML 架构图语言要求：必须使用中文
+#### HTML 架构图生成要求（关键）
 
-**重要**: 生成的 `analyse.html` 架构流程图中的**所有文字描述必须使用中文**。
+**重要**: 生成 `<name>.html` 时必须遵守以下规则。
 
-**中文化要求**：
+**1. 语言要求：必须使用中文**
 - HTML 页面标题使用中文
 - Mermaid 流程图中的节点标签使用中文
 - 模块名称使用中文（如 Vision Encoder → 视觉编码器）
-- 图表说明和注释使用中文
-- 核心技术术语保留英文（如 V-JEPA 2、ViT-Large、Transformer）
-- 示例：
-  - ✅ "视觉编码器 (V-JEPA 2)"
-  - ✅ "输入: 视频帧序列"
-  - ✅ "输出: 动作Token"
+- 核心技术术语保留英文（如 SGFT、ViT-Large、Transformer）
+
+**2. Mermaid 节点公式铁律（最严格，2026-03-05最终版本）**
+
+❌ **完全禁止在节点中使用**：
+- 任何下标 `_`（即使单字符，如 `SR_sim`）
+- 任何上标 `^`（即使单字符，如 `a^B`）
+- 任何花括号 `{}`
+- 任何 LaTeX 命令（`\mathcal`, `\mathbb`, `\hat` 等）
+- Unicode数学符号+下标上标（如 `∪_m`）
+- **双箭头** `-->>`, `==>>` （应为 `-->`, `==>`）
+
+**常见错误**（2026-03-05 发现）：
+- `SR_sim`, `SR_real` - 下标
+- `p(θ|x_real)` - 下标
+- `f_max`, `f_100` - 下标
+- `-->>` - 双箭头（Mermaid 不支持）
+
+✅ **只能在节点中使用**：
+- 纯文字描述：`[基础策略]`, `[数据收集]`
+- 简化变量（无修饰）：`[策略π]`, `[动作a]`, `[数据D]`
+
+**3. 处理公式的正确方式**
+
+**节点中使用纯文字**：
+```mermaid
+<!-- ❌ 错误：包含公式 -->
+A[价值函数<br/>$V_{sim}(s)$]
+B[策略<br/>$\pi_\theta$]
+C[状态表示<br/>$s_t \in \mathbb{R}^n$]
+
+<!-- ✅ 正确：纯文字描述 -->
+A[价值函数V]
+B[策略π]
+C[状态表示s]
+```
+
+**公式放在图的 description 中**：
+```html
+<div class="description">
+    <strong>符号说明</strong>:
+    - 价值函数: $V_{sim}(s)$ 表示仿真环境中的价值
+    - 策略: $\pi_\theta$ 是参数化策略
+    - 状态: $s_t \in \mathbb{R}^n$ 是n维状态向量
+</div>
+```
+
+**4. 如果必须在节点中标识变量**
+
+使用最简化的形式：
+- `V` 而非 `$V_{sim}$`
+- `π` 而非 `$\pi_\theta$`
+- `数据D` 而非 `$\mathcal{D}$`
+- `动作a` 而非 `$a_t^B$`
   - ❌ "Vision Encoder (V-JEPA 2)"
   - ❌ "Input: Video Frames"
 
@@ -1196,6 +1681,622 @@ Claude: [执行上传]
 - 仅本地使用，不需要云端备份
 - 分析文件包含敏感信息
 - 网络环境不稳定
+
+## ⚠️ HTML Mermaid 质量检查（生成后强制执行）
+
+### 为什么需要自动检查
+
+**历史问题**：生成的 HTML 文件经常出现 Mermaid 渲染失败（"Syntax error in text" 炸弹图标），导致流程图无法显示。
+
+**根本原因**：
+**Mermaid 节点中不能使用任何数学公式符号（2026-03-05 最终结论）**
+
+❌ **完全禁止**：
+- 任何花括号 `{}`
+- **任何下标** `_`（即使单字符，如 `$V_sim$`）
+- **任何上标** `^`（即使单字符，如 `$a^B$`）
+- 任何 LaTeX 命令（`\mathcal`, `\mathbb`, `\mathbf`, `\hat`, `\tilde`）
+- 任何特殊符号（`\oplus`, `\ominus`, `\bigcup`）
+- **Unicode数学符号 + 下标上标**（如 `∪_m`）
+
+✅ **只能使用**：
+- 纯文字描述：`[基础策略]`, `[残差动作]`, `[门控函数]`
+- 简单变量名（无任何修饰）：`[策略π]`, `[动作a]`, `[数据D]`
+- 中文+简单符号：`[状态s]`, `[函数φ]`
+
+❌ **错误示例**（全部导致炸弹）：
+- `$V_{sim}$` - 花括号
+- `$V_sim$` - **下标（即使单字符也不行！）**
+- `$a^B$` - **上标（即使单字符也不行！）**
+- `$\pi_\psi^R$` - 下标+上标
+- `∪_m=1^M` - Unicode+下标上标
+
+✅ **正确示例**：
+- `策略V` - 纯文字
+- `π策略` - 希腊字母+文字
+- `基础动作a` - 文字+变量名
+- `门控I` - 简化变量
+
+---
+
+## 📋 Base Skill 1: 验证 Mermaid 渲染
+
+### 工具
+`scripts/validate_single_mermaid.py`
+
+### 功能
+精准检测会导致"Syntax error in text"炸弹的 LaTeX 命令。
+
+### 检测规则
+1. **检测危险 LaTeX 字体命令**：`\mathcal{}`, `\mathbb{}`, `\mathbf{}`, `\hat{}`, `\tilde{}`
+2. **检测特殊运算符**：`\oplus`, `\ominus`, `\bigcup`, `\bigcap`
+3. **检测花括号**：节点中的 `$公式$` 是否包含 `{}`
+
+### 使用方式
+
+```bash
+# 检查所有图表
+python3 scripts/validate_single_mermaid.py <html_file>
+
+# 只检查特定图（从1开始）
+python3 scripts/validate_single_mermaid.py <html_file> 2
+
+# 输出示例：
+✅ 图 1: 整体流程
+❌ 图 2: 方法详解
+   发现 3 个危险命令:
+   行5: \mathcal (花体)
+      D --> E[数据集$\mathcal{D}$]
+   行8: \mathbf (粗体)
+      H --> I[向量$\mathbf{q}$]
+✅ 图 3: 实验结果
+```
+
+### 支持的 HTML 格式
+1. `<div class="diagram-title">标题</div><div class="mermaid">`
+2. `<h2>标题</h2><div class="mermaid">`
+3. 直接 `<div class="mermaid">`（无标题）
+
+### 返回值
+- `0`: 所有检查的图表安全
+- `1`: 发现问题图表
+
+---
+
+## 📋 Base Skill 2: 验证 with_images.html 图片
+
+### 工具
+`scripts/validate_with_images_html.py`
+
+### 功能
+验证 `_with_images.html` 是否真的包含 Base64 图片。
+
+### 检查内容
+1. ✅ 是否包含 `<img src="data:image/png;base64,...">`
+2. ✅ 图片数量是否与 figures/ 一致
+3. ✅ 每张图片大小是否合理（< 2MB）
+
+### 使用方式
+```bash
+python3 scripts/validate_with_images_html.py <name>_with_images.html
+```
+
+### 输出示例
+```
+✅ 验证通过
+📊 图片数量: 2
+   figures/ 目录: 2 个 PNG
+📏 图片大小:
+   ✅ 图片1: 0.20 MB
+   ✅ 图片2: 0.40 MB
+```
+
+### 常见问题
+- `❌ 未找到图片` → `<name>.md` 没有 `![Figure](figures/...)` 引用
+- `⚠️ 图片数量不一致` → 部分图片未被引用或转换失败
+- `⚠️ 图片过大` → 可能是整页截图，需要重新提取
+
+---
+
+## 📋 Base Skill 3: 验证 figures 截图质量
+
+### 工具
+`scripts/validate_figure_quality.py`
+
+### 功能
+检查 figures/ 目录中的截图是否符合质量要求。
+
+### 质量标准
+1. ✅ **Figure 截图**：只包含图片+图注文字（不包含大段正文）
+2. ✅ **Table 截图**：只包含表头+表格内容（不包含大段正文）
+3. ✅ **不是整页截图**：单张 < 2MB，尺寸不是 1700x2200
+4. ✅ **分辨率足够**：宽度 ≥ 300px
+5. ✅ **宽高比正常**：0.3 < ratio < 3.0
+
+### 使用方式
+```bash
+python3 scripts/validate_figure_quality.py <figures_dir>
+```
+
+### 输出示例
+```
+✅ figure1.png
+   1101x721px, 0.20MB
+
+✅ figure2.png
+   1101x1102px, 0.40MB
+
+✅ 所有 2 个截图质量合格
+```
+
+### 常见问题
+- `⚠️ 尺寸过大` → 可能是整页截图，重新提取并提高分数
+- `⚠️ 宽高比异常` → 可能截取位置不对
+- `⚠️ 文件过大` → 包含过多内容，提高筛选分数到 25-30
+
+### 重新提取流程
+```bash
+# 如果发现问题截图
+rm -rf analysis/figures
+
+# 重新提取，提高筛选分数
+python3 scripts/extract_key_figures.py \
+    论文.pdf \
+    analysis/figures \
+    200 \
+    25  # 提高到25，只提取最关键的图
+```
+
+---
+
+## 📋 Base Skill 3: 验证 figures 截图质量
+
+### 工具
+`scripts/validate_figure_quality.py`
+
+### 功能
+检查 figures/ 目录中的截图质量，确保符合标准。
+
+### 质量要求（重要）
+
+**Figure 截图标准**：
+- ✅ **只包含**：图片内容 + 图注文字（"Figure X: ..."）
+- ❌ **不包含**：图注下方的大段正文
+- ❌ **不是整页截图**
+
+**Table 截图标准**：
+- ✅ **只包含**：表头文字（"Table X: ..."）+ 表格内容
+- ❌ **不包含**：表格下方的大段正文
+- ❌ **不是整页截图**
+
+**技术指标**：
+1. ✅ 单张 < 2MB（避免整页）
+2. ✅ 尺寸不是 1700x2200（整页尺寸）
+3. ✅ 宽高比 0.3-3.0（正常比例）
+4. ✅ 宽度 ≥ 300px（清晰度）
+
+### 使用方式
+```bash
+python3 scripts/validate_figure_quality.py <figures_dir>
+```
+
+### 输出示例
+```
+✅ figure1.png
+   1101x721px, 0.20MB
+
+⚠️ figure5.png
+   1701x2201px, 3.50MB
+   - 尺寸过大，可能是整页截图
+   - 文件过大
+
+✅ 1/2 个截图合格
+```
+
+### 如果验证失败
+```bash
+# 删除问题截图
+rm -rf analysis/figures
+
+# 重新提取，提高筛选分数（只要最关键的）
+python3 scripts/extract_key_figures.py \
+    论文.pdf \
+    analysis/figures \
+    200 \
+    25  # 或 30（更严格）
+
+# 重新验证
+python3 scripts/validate_figure_quality.py analysis/figures
+```
+
+---
+
+## 📋 Base Skill 4: 针对性修复单个图
+
+### 工具
+`scripts/fix_single_mermaid.py`
+
+### 功能
+只修复指定的问题图，完全不改动其他正常的图。
+
+### 修复原则（关键）
+1. **针对性修复**：一次只修复一个图
+2. **个例处理**：每个图的问题独立处理
+3. **保护正常部分**：已通过验证的图完全不动
+4. **渐进式修复**：修复一个 → 验证一个 → 通过后才修复下一个
+5. **备份机制**：每次修复前自动备份（`.backup_before_fix_N`）
+
+### 修复策略
+```python
+# 移除危险的字体命令，保留内容
+\mathcal{D} → D
+\mathbb{I} → I
+\mathbf{q} → q
+\hat{p} → p̂ (Unicode)
+\tilde{x} → x̃ (Unicode)
+
+# 替换特殊符号
+\oplus → +
+\ominus → -
+\bigcup → ∪
+
+# 移除公式中的花括号
+$V_{sim}$ → $V_sim$
+$a^{B}$ → $a^B$
+```
+
+### 使用方式
+
+```bash
+# 修复特定图（从1开始）
+python3 scripts/fix_single_mermaid.py <html_file> 2
+
+# 修复后立即验证
+python3 scripts/validate_single_mermaid.py <html_file> 2
+
+# 如果通过，继续修复下一个
+python3 scripts/fix_single_mermaid.py <html_file> 3
+```
+
+### 完整工作流程示例
+
+```bash
+# 步骤1: 检查所有图，找出问题图
+python3 scripts/validate_single_mermaid.py analyse.html
+# 输出: 图2, 3, 4有问题，图1, 5正常
+
+# 步骤2: 逐个修复问题图
+python3 scripts/fix_single_mermaid.py analyse.html 2
+python3 scripts/validate_single_mermaid.py analyse.html 2
+# 输出: ✅ 图2安全
+
+# 步骤3: 确认图1没被破坏
+python3 scripts/validate_single_mermaid.py analyse.html 1
+# 输出: ✅ 图1安全（确认未被修改）
+
+# 步骤4: 继续修复图3
+python3 scripts/fix_single_mermaid.py analyse.html 3
+python3 scripts/validate_single_mermaid.py analyse.html 3
+
+# 步骤5: 修复图4
+python3 scripts/fix_single_mermaid.py analyse.html 4
+python3 scripts/validate_single_mermaid.py analyse.html 4
+
+# 步骤6: 最终验证所有图
+python3 scripts/validate_single_mermaid.py analyse.html
+# 输出: ✅ 所有图表安全
+```
+
+### 批量修复脚本
+
+```bash
+#!/bin/bash
+# 批量修复一个文件的所有问题图
+
+HTML_FILE=$1
+
+# 1. 检测所有问题图
+problem_blocks=$(python3 scripts/validate_single_mermaid.py "$HTML_FILE" 2>&1 | \
+    grep "❌ 图" | sed 's/.*图 \([0-9]*\).*/\1/' | tr '\n' ' ')
+
+if [ -z "$problem_blocks" ]; then
+    echo "✅ 无需修复"
+    exit 0
+fi
+
+echo "需要修复的图: $problem_blocks"
+echo ""
+
+# 2. 逐个修复
+for block in $problem_blocks; do
+    echo "修复图 $block..."
+    python3 scripts/fix_single_mermaid.py "$HTML_FILE" $block
+    python3 scripts/validate_single_mermaid.py "$HTML_FILE" $block | grep "✅\|❌"
+    echo ""
+done
+
+# 3. 最终验证
+echo "最终验证:"
+python3 scripts/validate_single_mermaid.py "$HTML_FILE" | tail -5
+```
+
+### 自动检查和修复流程（强制执行）
+
+生成 `analyse.html` 后，**必须立即执行**以下检查和修复：
+
+#### 步骤 1：运行自动检查脚本
+
+```bash
+# 使用自动检查工具
+bash scripts/validate_html_mermaid.sh <项目>/analysis/analyse.html
+
+# 或使用 Python 语法测试
+python3 scripts/test_mermaid_syntax.py <项目>/analysis/analyse.html
+```
+
+#### 步骤 2：自动修复常见问题
+
+```bash
+#!/bin/bash
+HTML_FILE="analyse.html"
+
+# 1. 修复 Unicode 箭头（最高优先级）
+sed -i '' 's/→/-->/g' "$HTML_FILE"
+sed -i '' 's/←/<--/g' "$HTML_FILE"
+sed -i '' 's/↓/-->/g' "$HTML_FILE"
+sed -i '' 's/↑/-->/g' "$HTML_FILE"
+
+# 2. 修复 $ 和 <br/> 冲突
+python3 << 'PYEOF'
+import re
+with open("'"$HTML_FILE"'", 'r') as f:
+    content = f.read()
+
+# 修复 $公式$<br/> → $公式$ <br/>
+content = re.sub(r'\$([^$]+)\$<br', r'$\1$ <br', content)
+# 修复 <br/>$公式$ → <br/> $公式$
+content = re.sub(r'<br/>\$', r'<br/> $', content)
+
+with open("'"$HTML_FILE"'", 'w') as f:
+    f.write(content)
+PYEOF
+
+echo "✅ 自动修复完成"
+```
+
+#### 步骤 3：验证修复效果
+
+```bash
+# 重新检查
+python3 scripts/test_mermaid_syntax.py "$HTML_FILE"
+
+if [ $? -eq 0 ]; then
+    echo "✅ Mermaid 语法检查通过"
+else
+    echo "⚠️ 仍有警告，但可能不影响渲染"
+fi
+```
+
+#### 步骤 4：浏览器验证（手动）
+
+```bash
+# 在浏览器中打开
+open "$HTML_FILE"
+
+# 检查点：
+# - 所有流程图是否正常显示？
+# - 是否有"Syntax error in text"炸弹图标？
+# - 公式是否正常渲染？
+```
+
+### 必须避免的 Mermaid 写法
+
+#### ❌ 错误写法 1：节点中混用公式和换行
+
+```mermaid
+<!-- ❌ 错误：$ 和 <br/> 冲突 -->
+A[价值函数 $V_{sim}$<br/>引导探索]
+B[计算 $\hat{p}(s'|s,a)$<br/>预测状态]
+
+<!-- ✅ 正确：简化节点，详细信息放 description -->
+A[价值函数引导<br/>使用 V_sim]
+B[生成式模型<br/>状态预测]
+
+<!-- 在 HTML description 中展示完整公式 -->
+<div class="description">
+    价值函数：$$V_{sim}(s)$$
+    生成式模型：$$\hat{p}(s'|s,a)$$
+</div>
+```
+
+#### ❌ 错误写法 2：复杂 LaTeX 命令
+
+```mermaid
+<!-- ❌ 错误：使用 \sum, \frac, \leftarrow -->
+A[优化目标<br/>$\sum_{t=0}^H \gamma^t r_t$]
+B[性能界<br/>$\frac{\alpha H}{1-\gamma}$]
+C[模型更新<br/>$\hat{p}\leftarrow D$]
+
+<!-- ✅ 正确：用文字描述 -->
+A[优化H步累积奖励]
+B[性能界定理]
+C[训练生成式模型]
+```
+
+#### ❌ 错误写法 3：* 号乘法
+
+```mermaid
+<!-- ❌ 错误：* 号可能被解析为 Markdown -->
+A[最终动作<br/>a = a_base + alpha * delta_a]
+
+<!-- ✅ 正确：用 LaTeX 或 · 号 -->
+A[最终动作<br/>$a=a_{base}+\alpha\cdot\Delta a$]
+A[最终动作<br/>基础动作 + 修正量]
+```
+
+### 标准化的节点文本格式
+
+**推荐格式**：
+```mermaid
+A[模块名称<br/>功能描述]
+B[模块名称<br/>简单变量: $V$, $\pi$]  <!-- 只用简单变量 -->
+C[模块名称<br/>详细信息在description]  <!-- 复杂内容外移 -->
+```
+
+**避免格式**：
+```mermaid
+A[模块名称<br/>$\sum_{i=1}^n x_i$]  <!-- 复杂公式 -->
+B[名称: $V_{sim}$<br/>说明文字]  <!-- 公式和文字换行混合 -->
+C[a = b * c<br/>计算]  <!-- * 号 -->
+```
+
+### 集成到 task_auto 工作流程
+
+当生成 `analyse.html` 后：
+
+```python
+# 1. 生成 HTML
+生成 analyse.html
+
+# 2. 立即执行自动检查和修复
+bash scripts/validate_html_mermaid.sh analyse.html
+
+# 3. 修复问题
+if [ 发现问题 ]; then
+    # 自动修复
+    sed -i '' 's/→/-->/g' analyse.html
+    # 修复 $ <br/> 冲突
+    python3 scripts/fix_latex_br.py analyse.html
+fi
+
+# 4. 重新验证
+python3 scripts/test_mermaid_syntax.py analyse.html
+
+# 5. 如果仍有错误，报告并重新生成
+if [ $? -ne 0 ]; then
+    echo "⚠️ 发现 Mermaid 语法问题，简化节点文本重新生成"
+    # 重新生成（使用更简化的节点文本）
+fi
+```
+
+### 检查工具清单
+
+1. **scripts/validate_html_mermaid.sh** - 全面检查脚本
+   - 检查 Unicode 箭头
+   - 检查复杂 LaTeX
+   - 检查 * 号
+   - 检查 emoji
+
+2. **scripts/test_mermaid_syntax.py** - 语法测试工具
+   - 检查括号配对
+   - 检查 $ 符号闭合
+   - 检查 $ 和 <br/> 冲突
+   - 检查箭头语法
+
+3. **自动修复脚本** - 批量修复工具
+   - 修复 Unicode 箭头
+   - 修复 $ <br/> 冲突
+   - 修复 * 号
+
+### 质量标准
+
+生成的 HTML 必须满足：
+- ✅ 所有 Mermaid 图正常渲染（无炸弹图标）
+- ✅ 无 Unicode 箭头
+- ✅ 节点中无复杂 LaTeX 命令
+- ✅ $ 和 <br/> 正确分隔
+- ✅ 所有括号/引号闭合
+- ✅ 无 emoji
+
+### 完整的检查和修复工作流程（生成后强制执行）
+
+```bash
+#!/bin/bash
+# 在生成 analyse.html 后立即执行
+
+HTML_FILE="analyse.html"
+
+echo "=========================================="
+echo "自动检查和修复 HTML Mermaid"
+echo "=========================================="
+
+# 阶段 1：自动修复常见问题
+echo "[1/4] 自动修复..."
+
+# 修复 Unicode 箭头
+sed -i '' 's/→/-->/g' "$HTML_FILE"
+sed -i '' 's/←/<--/g' "$HTML_FILE"
+
+# 修复 $ <br/> 冲突
+python3 scripts/fix_mermaid_thoroughly.py "$HTML_FILE"
+
+echo "✅ 自动修复完成"
+
+# 阶段 2：语法测试
+echo -e "\n[2/4] 语法测试..."
+python3 scripts/test_mermaid_syntax.py "$HTML_FILE"
+
+# 阶段 3：打开浏览器验证
+echo -e "\n[3/4] 浏览器验证..."
+open "$HTML_FILE"
+
+echo "请在浏览器中检查："
+echo "  1. 是否所有流程图正常显示？"
+echo "  2. 是否有'Syntax error in text'炸弹图标？"
+echo "  3. 公式是否正常渲染？"
+
+# 阶段 4：等待用户确认
+echo -e "\n[4/4] 等待确认..."
+echo "如果发现渲染问题："
+echo "  - 截图记录问题"
+echo "  - 运行：bash scripts/validate_html_mermaid.sh $HTML_FILE"
+echo "  - 根据报告手动修复问题节点"
+echo "  - 重新验证"
+
+echo "=========================================="
+```
+
+### 自动修复工具说明
+
+**工具 1: validate_html_mermaid.sh** - 全面诊断
+- 位置：`scripts/validate_html_mermaid.sh`
+- 功能：检查 Unicode 箭头、复杂 LaTeX、* 号、emoji
+- 用法：`bash scripts/validate_html_mermaid.sh analyse.html`
+
+**工具 2: test_mermaid_syntax.py** - 语法测试
+- 位置：`scripts/test_mermaid_syntax.py`
+- 功能：检查括号配对、$ 符号、$ <br/> 冲突
+- 用法：`python3 scripts/test_mermaid_syntax.py analyse.html`
+
+**工具 3: fix_mermaid_thoroughly.py** - 彻底修复
+- 位置：`scripts/fix_mermaid_thoroughly.py`
+- 功能：修复 Unicode 箭头、简化复杂节点
+- 用法：`python3 scripts/fix_mermaid_thoroughly.py analyse.html`
+- 注意：会自动备份原文件到 `.before_fix`
+
+### 集成到 Subagent 工作流
+
+当使用 subagent 生成 analyse.html 后，主 Agent 必须：
+
+```python
+# 1. subagent 完成分析
+result = call_subagent("生成 analyse.html")
+
+# 2. 主 Agent 自动修复
+run_command("python3 scripts/fix_mermaid_thoroughly.py analyse.html")
+
+# 3. 主 Agent 验证
+test_result = run_command("python3 scripts/test_mermaid_syntax.py analyse.html")
+
+# 4. 主 Agent 打开浏览器
+run_command("open analyse.html")
+
+# 5. 等待用户确认或自动判断
+if test_result.returncode != 0:
+    print("⚠️ 发现语法警告，但已自动修复。请在浏览器中确认渲染是否正常。")
+else:
+    print("✅ Mermaid 语法检查通过")
+```
 
 ## 参考知识库
 

@@ -35,8 +35,11 @@ KEYWORD_WEIGHTS = {
     'structure': 8,
     'pipeline': 7,
     'diagram': 7,
+    'workflow': 7,
+    'flowchart': 7,
     'model': 5,
     'system': 5,
+    'method': 5,
 
     # 中文
     '框架': 10,
@@ -44,6 +47,15 @@ KEYWORD_WEIGHTS = {
     '结构': 8,
     '流程': 7,
     '模型': 5,
+    '方法': 5,
+
+    # 领域关键词（高权重）- 用户指出的重要线索
+    'sim-to-real': 10,
+    'real-to-sim': 10,
+    'reality gap': 10,
+    'transfer': 6,
+    'adaptation': 6,
+    'simulation': 5,
 
     # 实验相关（中权重）
     'performance': 4,
@@ -51,6 +63,7 @@ KEYWORD_WEIGHTS = {
     'comparison': 4,
     'ablation': 4,
     'benchmark': 4,
+    'evaluation': 4,
 
     # 其他（低权重）
     'example': 2,
@@ -59,12 +72,13 @@ KEYWORD_WEIGHTS = {
 }
 
 
-def calculate_caption_score(caption):
+def calculate_caption_score(caption, paper_title_keywords=None):
     """
     计算图注的重要性分数
 
     Args:
         caption: 图注文本
+        paper_title_keywords: 论文标题中的关键词列表（可选）
 
     Returns:
         分数（越高越重要）
@@ -72,9 +86,19 @@ def calculate_caption_score(caption):
     caption_lower = caption.lower()
     score = 0
 
+    # 检测标准关键词
     for keyword, weight in KEYWORD_WEIGHTS.items():
         if keyword in caption_lower:
             score += weight
+
+    # 检测论文标题关键词（新增）
+    if paper_title_keywords:
+        for keyword in paper_title_keywords:
+            if keyword.lower() in caption_lower:
+                score += 8  # 包含论文标题关键词 = 重要
+
+    # 检测是否在前几个 Figure（通常前3个Figure包含架构图）
+    # 这个在外部通过 figure_num 判断
 
     # 图注长度也增加分数（详细的图注通常更重要）
     score += min(len(caption) / 10, 10)
