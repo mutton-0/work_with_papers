@@ -141,9 +141,55 @@ bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -upl
    - 8章完整结构
    - 在关键位置嵌入Figure引用
 
-   **步骤 3.3：生成中文 Mermaid 架构图（关键注意事项）**
+   **步骤 3.3：生成中文 Mermaid 架构图（分层结构+公式严谨性）**
 
    生成 `<name>.html` - Mermaid 流程图
+
+   **⚠️ 关键改进（2026-03-06）**：
+
+   **采用分层结构**：
+   - **大标题**（一级）：宏观流程（如 "1. 整体架构与三阶段流程"）
+   - **总体流程图** + **description（包含LaTeX公式）**
+   - **小标题**（二级）：具体模块（如 "1.1 Vision Transformer编码器"）
+   - **详细模块图** + **description（包含技术细节和公式）**
+
+   **结构示例**：
+   ```html
+   <div class="diagram-title">1. 整体架构与三阶段流程</div>
+   <div class="mermaid">
+       <!-- 宏观流程图 -->
+       graph LR
+           A[输入数据] --> B[预训练]
+           B --> C[微调]
+           C --> D[下游任务]
+   </div>
+   <div class="description">
+       <strong>三阶段流程</strong>：...<br/>
+       训练目标：$\min_\theta \mathcal{L}(\theta)$
+   </div>
+
+   <div class="diagram-subtitle">1.1 Vision Transformer编码器</div>
+   <div class="mermaid">
+       <!-- 编码器详细架构 -->
+       graph TD
+           A[输入图像] --> B[Patch Embedding]
+           B --> C[位置编码]
+           C --> D[Transformer Block]
+   </div>
+   <div class="description">
+       <strong>架构细节</strong>：...<br/>
+       输入维度：$\mathbb{R}^{B\times H\times W\times 3}$
+   </div>
+
+   <div class="diagram-subtitle">1.2 Transformer预测器时间建模</div>
+   <div class="mermaid">
+       <!-- 预测器详细架构 -->
+   </div>
+   <div class="description">
+       <strong>时间建模</strong>：...<br/>
+       预测损失：$\mathcal{L}_{pred}=\|...\|_1$
+   </div>
+   ```
 
    **⚠️ 生成时必须遵守的铁律**：
 
@@ -162,6 +208,40 @@ bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -upl
      </div>
      ```
    - ✅ 在图的上方或下方添加符号说明
+
+   **CSS 样式（保持旧版本风格）**：
+   ```css
+   .diagram-title {
+       font-weight: bold;
+       margin-top: 40px;
+       font-size: 20px;
+       color: #1976D2;
+       background: #E3F2FD;
+       padding: 10px;
+       border-radius: 5px;
+   }
+   .diagram-subtitle {
+       font-weight: bold;
+       margin-top: 25px;
+       font-size: 17px;
+       color: #0288D1;
+       background: #F1F8FB;
+       padding: 8px 15px;
+       border-radius: 4px;
+       border-left: 4px solid #0288D1;
+   }
+   .description {
+       background: #FFF3E0;
+       padding: 20px;
+       border-left: 5px solid #FF9800;
+       margin: 20px 0;
+       border-radius: 5px;
+       line-height: 1.8;
+   }
+   .description strong {
+       color: #E65100;
+   }
+   ```
 
    **检测问题图数量**：
    - 如果检测出 > 3 个问题图：建议**重新生成**，而非逐个修复
@@ -266,23 +346,63 @@ bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -upl
 
    **步骤 3.5.5：验证 `_with_images.html` 质量（新增）**
 
-   **必须验证**：
+   **必须验证（生成前）**：
    ```bash
-   # 验证 HTML 中是否包含图片
+   # 验证 1: 检查列表缩进（生成 HTML 前）⭐
+   grep -n "^   -" <name>.md
+   # 如果有输出，说明有 3 空格子列表，需要修复
+
+   # 修复列表缩进
+   if grep -q "^   -" <name>.md; then
+       python3 scripts/fix_list_indentation.py <name>.md
+       echo "✅ 已修复列表缩进"
+   fi
+   ```
+
+   **必须验证（生成后）**：
+   ```bash
+   # 验证 2: 检查图片
    python3 scripts/validate_with_images_html.py <name>_with_images.html
 
-   # 验证 figures 目录截图质量
+   # 验证 3: 检查 figures 目录截图质量
    python3 scripts/validate_figure_quality.py figures/
+
+   # 验证 4: 检查公式
+   python3 scripts/validate_formula_in_html.py <name>_with_images.html
    ```
 
    **验证标准**：
-   1. ✅ HTML 包含 Base64 图片（`<img src="data:image/png;base64,...">`）
-   2. ✅ 图片数量与 figures/ 一致
-   3. ✅ 单个图片 < 2MB（避免整页截图）
-   4. ✅ 图片尺寸合理（不是 1700x2200 这种整页尺寸）
-   5. ✅ 宽高比正常（0.3 < ratio < 3.0）
+   1. ✅ **列表格式正确**（最优先！）：子列表缩进 4 个空格，HTML 编号与 MD 一致
+   2. ✅ **公式无误解析**（最重要！）：HTML 中不含 `<em>` 标签破坏公式
+   3. ✅ HTML 包含 Base64 图片（`<img src="data:image/png;base64,...">`）
+   4. ✅ 图片数量与 figures/ 一致
+   5. ✅ 单个图片 < 2MB（避免整页截图）
+   6. ✅ 图片尺寸合理（不是 1700x2200 这种整页尺寸）
+   7. ✅ 宽高比正常（0.3 < ratio < 3.0）
+   8. ✅ **Figure 截图完整**（包含图表上半部分+下半部分+图注）
 
    **如果验证失败**：
+
+   **问题 1：列表编号混乱**（最优先修复）⭐
+   - 症状：HTML 编号与 MD 不一致（1,2 变成 1,2,3,4,5...）
+   - 原因：子列表缩进只有 3 个空格
+   - 解决：
+     ```bash
+     python3 scripts/fix_list_indentation.py <name>.md
+     rm <name>_with_images.html
+     python3 scripts/md_to_feishu_html_v3.py <name>.md <name>_with_images.html
+     ```
+
+   **问题 2：公式被误解析**（最严重）
+   - 症状：公式中出现 `<em>` 标签
+   - 原因：没有使用 v3 脚本
+   - 解决：
+     ```bash
+     rm <name>_with_images.html
+     python3 scripts/md_to_feishu_html_v3.py <name>.md <name>_with_images.html
+     ```
+
+   **问题 3：图片问题**
    - **无图片** → 不合格！必须修复：
      1. 检查 figures/ 是否有截图
      2. 如无截图：调低筛选分数（尝试 10-15-20）
@@ -290,6 +410,7 @@ bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> -upl
      4. 重新生成 `<name>_with_images.html`
    - **图片过大** → 重新提取，提高筛选分数（25-30）
    - **图片数量不一致** → 检查 MD 引用是否完整
+   - **图片不完整**（缺上半部分）→ 检查截图工具参数，确保完整截取
 
    **重要原则**：
    - ❌ `_with_images.html` 没有图片 = 不合格
@@ -834,16 +955,38 @@ Claude: 检测到 3 个链接，将自动提取论文标题作为文件夹名称
 
 **1. Figure截图规范**
 
-**截图范围**：
-- ✅ **图片内容（上方）**：实际的图表、架构图、流程图
-- ✅ **图注文字（下方）**：通常格式为"Figure X: 描述文字"
-- ✅ 从图片顶部截取到图注文字结束
+**⚠️ 最常见错误：漏掉图表的上半部分**
+- ❌ 错误：只截取了图注附近的部分内容（下半部分），漏掉了上方的主要图表
+- ✅ 正确：从图表的**顶部**开始截取，包含完整的视觉内容
+
+**截图范围（关键）**：
+- ✅ **图表内容（上半部分）**：完整的架构图、流程图、对比图、示意图
+  - ⚠️ 必须从图表的**最顶部**开始（标题、图表主体）
+  - ⚠️ 不要从中间或下方开始截取
+- ✅ **图注文字（下半部分）**：通常格式为"Figure X: 描述文字"
+- ✅ 完整截取范围：图表顶部 → 图表主体 → 图注文字
 - ❌ 不包含图注下方的正文段落
 
-**识别方法**：
-- 查找"Figure X:"标注（X为数字）
-- 向上查找对应的图片内容
-- 截取：图片 + 图注
+**识别方法（改进）**：
+1. 查找"Figure X:"标注（X为数字）
+2. **向上扫描**，找到图表的**顶部边界**
+   - 查找图表标题（通常在图表最上方，加粗或大字体）
+   - 查找图表主体的起始位置
+   - 查找大块空白区域的上边界
+3. **确定截取区域**：
+   - 起点：图表顶部（标题或主体起始）
+   - 终点：图注文字结束
+4. **验证完整性**：
+   - 检查是否包含完整的视觉元素（框图、箭头、标注等）
+   - 检查是否包含图注文字
+   - 如果缺失内容，向上扩展截取范围
+
+**检查清单**：
+- [ ] 图表标题（如果有）
+- [ ] 完整的图表主体（架构图、流程图等）
+- [ ] 所有图表内的标注和说明文字
+- [ ] 完整的图注文字（"Figure X: ..."）
+- [ ] 没有漏掉上方内容
 
 **2. Table截图规范**
 
@@ -958,15 +1101,25 @@ python3 scripts/extract_key_figures.py 论文.pdf analysis/figures 200 5
 ```
 
 **工作原理**：
-- **关键词检测**（已更新）：
-  - 架构类：framework, architecture, pipeline, diagram
-  - 领域类：sim-to-real, reality gap, transfer（新增）
-  - 方法类：method, workflow, flowchart
-  - **论文标题关键词**：例如 "SGFT", "TRANSIC", "DriveVLA"（新增）
+- **关键词检测**（2026-03-06更新）：
+  - **架构类**（高权重10分）：framework, architecture, **overview**, structure
+  - **训练/推理类**（高权重9-10分）：**training**, pretraining, **inference**, prediction
+  - **模型组件类**（高权重10分）：**encoder**, **decoder**, **predictor**, **probe**, **mask**
+  - **流程图类**（高权重7-8分）：**arrow**, flow, process, **stage**, **multistage**
+  - **领域类**：sim-to-real, reality gap, transfer
+  - **方法类**：method, workflow, flowchart, pipeline, diagram
+  - **论文标题关键词**：例如 "SGFT", "TRANSIC", "DriveVLA", "V-JEPA"
 - 自动定位图片和图注的位置
 - **精确截取**：只包含图片+图注，不包含周围正文
 - 自动去重，选择最佳版本
-- **前3个Figure优先**：通常 Figure 1-3 包含架构图（新增）
+- **前3个Figure优先**：通常 Figure 1-3 包含架构图
+
+**新增关键词说明**（针对V-JEPA等论文）：
+- ✅ **overview** → 识别为总览图（如 "V-JEPA 2 Overview"）
+- ✅ **training/inference** → 识别训练/推理流程图（如 "Multistage training"）
+- ✅ **encoder/decoder/predictor/probe** → 识别模型关键模块
+- ✅ **mask/masking** → 识别掩码机制相关图
+- ✅ **arrow/stage/multistage** → 识别流程图元素
 
 **检测规则改进**（2026-03-05）：
 1. ✅ 图片包含论文标题关键词 → 可能是流程图
@@ -1050,6 +1203,11 @@ analysis/figures/
 - 8章完整结构
 - 中文撰写（核心术语保留英文）
 - **必须包含 Figure 和 Table 引用**
+- **列表格式规范**（重要！2026-03-06新增）：
+  - 有序列表下的无序子列表必须缩进 **4 个空格**（不是 3 个）
+  - 错误：`1. 父项\n   - 子项`（3 空格）
+  - 正确：`1. 父项\n    - 子项`（4 空格）
+  - 原因：Markdown 标准要求子列表至少 4 空格，否则 HTML 会将子项解析为父列表的一级项
 
 **Figure 引用格式**：
 ```markdown
@@ -1112,15 +1270,23 @@ find analysis/ -name "*.backup*" -delete
 
 **⚠️ 重要：内容必须与 `<name>.md` 一致**
 
+**⚠️ 重要：必须使用 v3 脚本（修复公式被误解析问题）**
+
 **生成方式**：
 ```bash
-python3 scripts/md_to_feishu_html.py <name>.md <name>_with_images.html
+python3 scripts/md_to_feishu_html_v3.py <name>.md <name>_with_images.html
 ```
+
+**⚠️ 为什么必须用 v3**：
+- v1/v2 脚本：公式中的 `_` 会被 Markdown 误解析为斜体标记 `<em>`
+- 例如：`$\bar{E}_{\phi}$` 被错误解析为 `$\bar{E}<em>{\phi}</em>$`
+- v3 脚本：在 Markdown 转换**前**保护所有公式，避免误解析
 
 **功能**：
 - **直接读取 `<name>.md`** 作为源文件
+- **公式保护机制**：转换前保护所有公式，转换后恢复
 - 将所有 `![...](figures/figureX.png)` 转换为 `<img src="data:image/png;base64,...">`
-- **自动添加 MathJax 支持**（公式正常渲染）
+- **自动添加 MathJax 3.2 支持**（公式正常渲染）
 - 文字内容完全相同（标题、章节、段落、公式）
 - 生成单文件 HTML（无需外部图片）
 
@@ -1168,7 +1334,11 @@ python3 scripts/validate_with_images_html.py <name>_with_images.html
 
 **生成后必须验证**：
 ```bash
+# 验证 1: 检查图片
 python3 scripts/validate_with_images_html.py <name>_with_images.html
+
+# 验证 2: 检查公式（最重要！）⭐
+python3 scripts/validate_formula_in_html.py <name>_with_images.html
 ```
 
 **验证内容**：
@@ -1176,17 +1346,36 @@ python3 scripts/validate_with_images_html.py <name>_with_images.html
 2. ✅ 图片数量是否与 figures/ 目录一致
 3. ✅ 每张图片大小是否合理（< 2MB，避免整页截图）
 4. ✅ 图片尺寸是否合理（不是 1700x2200 这种整页尺寸）
+5. ✅ **公式中不含 `<em>` 标签**（最重要！检测公式是否被误解析）
 
 **验证输出示例**：
 ```
 ✅ 包含 2 个合格图片
    - 图片1: 0.20 MB (1101x721px)
    - 图片2: 0.40 MB (1101x1102px)
+✅ 无公式误解析
 ```
 
 **如果验证失败**：
+
+**问题 1：未找到图片**
 - `❌ 未找到图片` → 检查 `<name>.md` 是否有 `![Figure](figures/...)`
 - `⚠️ 图片过大` → 重新提取 figures，提高筛选分数（25-30）
+
+**问题 2：公式被误解析（最严重）**
+- 症状：`grep '<em' HTML` 返回结果，例如 `<em 1="1">`, `<em k="k">`
+- 原因：**没有使用 v3 脚本**，或使用了错误版本
+- 解决：**必须删除错误文件，重新用 v3 脚本生成**
+  ```bash
+  # 删除错误的 HTML
+  rm <name>_with_images.html
+
+  # 重新生成（确保用 v3）
+  python3 scripts/md_to_feishu_html_v3.py <name>.md <name>_with_images.html
+
+  # 重新验证
+  grep '<em' <name>_with_images.html  # 应该无输出
+  ```
 
 ---
 
@@ -1888,6 +2077,228 @@ python3 scripts/validate_with_images_html.py <name>_with_images.html
 - `❌ 未找到图片` → `<name>.md` 没有 `![Figure](figures/...)` 引用
 - `⚠️ 图片数量不一致` → 部分图片未被引用或转换失败
 - `⚠️ 图片过大` → 可能是整页截图，需要重新提取
+
+---
+
+## 📋 Base Skill 2.5: 验证 HTML 公式（最重要）⭐
+
+### 工具
+`scripts/validate_formula_in_html.py`
+
+### 功能
+检测 HTML 中的公式是否被 Markdown 误解析为 `<em>` 标签。
+
+### 检查原理
+当使用错误的脚本（v1/v2）转换 Markdown 时：
+- 公式中的 `_` 会被误解析为斜体标记
+- 例如：`$\bar{E}_{\phi}$` → `$\bar{E}<em>{\phi}</em>$`（错误）
+- v3 脚本通过公式保护机制避免这个问题
+
+### 使用方式
+```bash
+python3 scripts/validate_formula_in_html.py <name>_with_images.html
+```
+
+### 输出示例
+
+**正常情况**：
+```
+============================================================
+✅ 验证通过：公式无误解析
+```
+
+**异常情况**：
+```
+⚠️ 发现 14 个 <em> 标签（可能是公式误解析）
+
+问题示例（前 5 个）：
+
+1. 位置 630914:
+   在公式内 ⚠️
+   上下文: ...ta_{\phi},E_{\phi}(x))-\text{sg}(\bar{E}<em 1="1">{\phi}(y))|</em>$
+
+2. 位置 631024:
+   在公式内 ⚠️
+   上下文: ...- $\bar{E}<em _phi="\phi">{\phi}$：EMA 编码器...
+
+❌ 确认发现公式误解析：10 个公式包含 <em> 标签
+
+============================================================
+❌ 验证失败：发现 3 处公式被误解析
+
+解决方法：
+  1. 确认是否使用了 md_to_feishu_html_v3.py
+  2. 删除当前 HTML 文件
+  3. 重新生成：
+     python3 scripts/md_to_feishu_html_v3.py <name>.md <name>_with_images.html
+```
+
+### 返回值
+- `0`: 公式正确，无误解析
+- `1`: 发现公式被误解析
+
+### 修复流程
+
+**步骤 1：确认问题**
+```bash
+python3 scripts/validate_formula_in_html.py <name>_with_images.html
+```
+
+**步骤 2：删除错误文件**
+```bash
+rm <name>_with_images.html
+```
+
+**步骤 3：用 v3 脚本重新生成**
+```bash
+python3 scripts/md_to_feishu_html_v3.py <name>.md <name>_with_images.html
+```
+
+**步骤 4：重新验证**
+```bash
+python3 scripts/validate_formula_in_html.py <name>_with_images.html
+# 应该输出：✅ 验证通过：公式无误解析
+```
+
+### 常见误解析模式
+
+| 原始公式 | 误解析结果 | 正确结果（v3） |
+|---------|----------|--------------|
+| `$V_{\phi}$` | `$V<em>{\phi}</em>$` | `$V_{\phi}$` |
+| `$\bar{E}_{\phi}$` | `$\bar{E}<em>{\phi}</em>$` | `$\bar{E}_{\phi}$` |
+| `$a_{k}$` | `$a<em>{k}</em>$` | `$a_{k}$` |
+
+### 为什么会误解析
+
+**Markdown 解析器的行为**：
+- Markdown 中 `_text_` 表示斜体，被转换为 `<em>text</em>`
+- 如果公式中有 `_`，Markdown 会误将其识别为斜体标记
+- v3 脚本在 Markdown 转换**前**保护公式，避免这个问题
+
+**v3 脚本的工作流程**：
+```
+原始 MD → 保护公式（替换为占位符）→ Markdown 转 HTML → 恢复公式 → 最终 HTML
+```
+
+---
+
+## 📋 Base Skill 2.6: 修复列表缩进（重要）⭐
+
+### 工具
+`scripts/fix_list_indentation.py`
+
+### 问题描述
+
+**症状**：HTML 中列表编号混乱，与 MD 源文件不一致
+
+**例如**：
+- **MD 源文件（正确）**：
+  ```
+  1. 数据扩展（Data Scaling）
+      - 从 2M 视频扩展到 22M 视频
+      - 效果：+1.0 点
+  2. 模型扩展（Model Scaling）
+      - 从 ViT-L 扩展到 ViT-g
+      - 效果：+1.7 点
+  ```
+
+- **HTML 解析（错误）**：
+  ```
+  1. 数据扩展（Data Scaling）
+  2. 从 2M 视频扩展到 22M 视频
+  3. 效果：+1.0 点
+  4. 模型扩展（Model Scaling）
+  5. 从 ViT-L 扩展到 ViT-g
+  6. 效果：+1.7 点
+  ```
+
+**根本原因**：
+- 子列表缩进只有 **3 个空格**（不符合 Markdown 标准）
+- Markdown 标准要求子列表至少 **4 个空格**缩进
+- 缩进不足导致子项被解析为父列表的一级项
+
+### 功能
+自动将有序列表下的 3 空格无序子列表修改为 4 空格。
+
+### 使用方式
+```bash
+python3 scripts/fix_list_indentation.py <name>.md
+```
+
+### 输出示例
+```
+📄 处理文件: V-JEPA 2.md
+============================================================
+✅ 已备份到: V-JEPA 2.md.backup_indent
+
+🔧 修复列表缩进...
+
+行 131: 修复缩进 (3→4空格)
+  原始: '   - 从 2M 视频扩展到 22M 视频（VideoMix22M）'
+  修正: '    - 从 2M 视频扩展到 22M 视频（VideoMix22M）'
+
+行 132: 修复缩进 (3→4空格)
+  原始: '   - 效果：+1.0 点平均准确率'
+  修正: '    - 效果：+1.0 点平均准确率'
+
+✅ 修复完成: V-JEPA 2.md
+📊 共修改 19 行
+```
+
+### 何时使用
+
+**必须使用的情况**：
+- 发现 HTML 列表编号与 MD 不一致
+- 生成的 `_with_images.html` 中列表编号混乱
+- 检查 MD 文件发现子列表缩进只有 3 个空格
+
+**使用时机**：
+- 在生成 HTML **之前**修复 MD 源文件
+- 修复后重新生成 HTML
+
+### 完整修复流程
+```bash
+# 步骤 1：检查 MD 文件的缩进
+sed -n '130,145p' <name>.md | grep -E "^   -"
+
+# 步骤 2：如果发现 3 空格子列表，修复
+python3 scripts/fix_list_indentation.py <name>.md
+
+# 步骤 3：删除旧 HTML
+rm <name>_with_images.html
+
+# 步骤 4：重新生成 HTML
+python3 scripts/md_to_feishu_html_v3.py <name>.md <name>_with_images.html
+
+# 步骤 5：验证列表编号
+# 在浏览器中打开，检查编号是否正确
+```
+
+### 预防措施
+
+**生成 MD 时的规范**：
+```markdown
+✅ 正确格式（4 个空格）：
+1. 父项
+    - 子项 1
+    - 子项 2
+
+2. 父项 2
+    - 子项 1
+
+❌ 错误格式（3 个空格）：
+1. 父项
+   - 子项 1
+   - 子项 2
+```
+
+**验证方法**：
+```bash
+# 检查 MD 文件中的缩进
+grep -n "^   -" <name>.md
+
+# 如果有输出，说明存在 3 空格子列表，需要修复
+```
 
 ---
 
