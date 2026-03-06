@@ -100,10 +100,13 @@ Claude: 所有任务执行完成！
 
 **核心功能**:
 1. **论文下载**: 支持单个或批量 arXiv/PDF 链接
-2. **中文阅读笔记**: 自动生成结构化的深度分析（7个主要章节）
+2. **中文阅读笔记**: 自动生成结构化的深度分析（8个主要章节）+ Figure 引用
 3. **飞书公式格式**: 所有数学公式符合飞书渲染要求（无空格）
-4. **中文架构图**: 交互式 Mermaid 流程图，节点标签全部中文化
-5. **质量保证**: 论文标题验证、格式检查、内容完整性验证
+4. **分层架构图**: 交互式 Mermaid 流程图，采用大标题+小标题分层结构（2026-03-06改进）
+5. **Figure 自动提取**: 智能识别并截取论文中的关键 Figure 和 Table
+6. **多格式输出**: 生成 4 个文件（.md, .html, _with_images.html, _feishu.md）
+7. **质量保证**: 论文标题验证、Mermaid 语法检测、Figure 质量验证、自动修复
+8. **横向对比**: 支持 -comp 参数生成多篇论文的对比分析
 
 **调用方式**:
 ```bash
@@ -112,24 +115,64 @@ Claude: 所有任务执行完成！
 
 # 批量论文（推荐）
 /task_auto -link {url1,url2,url3,url4,url5} -dir task_1_vla
+
+# 批量 + 横向对比
+/task_auto -link {url1,url2,url3,url4} -dir task_1_vla -comp
+
+# 批量 + 飞书上传
+/task_auto -link {url1,url2,url3} -dir task_1_vla -upload
 ```
 
 **输出结果**:
 ```
-<task_dir>/<arxiv-id>/
+<task_dir>/<简短模型名>/
 ├── download_ref/
 │   └── <arxiv-id>.pdf
 └── analysis/
-    ├── after_read_paper.md    # 中文阅读笔记（飞书格式）
-    └── analyse.html           # 中文架构流程图
+    ├── figures/                     # Figure 和 Table 截图
+    │   ├── figure1.png
+    │   ├── figure2.png
+    │   └── figures_index.md
+    ├── <简短名>.md                  # 中文阅读笔记（带图片引用）
+    ├── <简短名>.html                # Mermaid 架构图（分层结构）⭐
+    ├── <简短名>_with_images.html    # 带截图HTML（Base64嵌入）
+    └── <简短名>_feishu.md           # 飞书上传版本
+
+# 如果使用 -comp 参数，还会生成：
+<task_dir>/compare.md                # 横向对比文档（8章）
 ```
 
 **质量标准**:
 - ✅ 全文中文撰写（核心术语保留英文）
 - ✅ 公式用 `$` 包裹且内部无空格
-- ✅ HTML 所有节点标签中文化
+- ✅ HTML 采用分层结构（大标题 + 小标题）⭐ 2026-03-06改进
+- ✅ Mermaid 节点无下标/上标/花括号（防止炸弹）
+- ✅ 公式放在 description 区域（LaTeX 严谨性）
+- ✅ Figure 自动提取并质量验证
 - ✅ 论文标题强制验证
-- ✅ 7个完整章节结构
+- ✅ 8个完整章节结构
+- ✅ 临时文件自动清理
+
+**分层 HTML 结构示例**（2026-03-06改进）:
+```html
+<div class="diagram-title">1. 整体架构与三阶段流程</div>
+<div class="mermaid"><!-- 宏观流程图 --></div>
+<div class="description">
+    <strong>技术细节</strong>：...<br/>
+    <strong>训练目标</strong>：$\mathcal{L}_{total}=...$
+</div>
+
+<div class="diagram-subtitle">1.1 Vision Transformer编码器</div>
+<div class="mermaid"><!-- 编码器详细架构 --></div>
+<div class="description">
+    <strong>架构细节</strong>：...<br/>
+    输入维度：$\mathbb{R}^{B\times H\times W\times 3}$
+</div>
+
+<div class="diagram-subtitle">1.2 预测器时间建模</div>
+<div class="mermaid"><!-- 预测器详细架构 --></div>
+<div class="description">时间建模细节和公式</div>
+```
 
 ### Task-Specific Skills
 
@@ -264,39 +307,68 @@ Claude: 所有任务执行完成！
 
 ### 实际应用示例
 
-**场景 1: 批量分析 Top 5 VLA**
+**场景 1: 批量分析 Qwen3 系列 + 横向对比（实际案例，2026-03-06）**
 ```bash
-# 一次性处理所有论文
+/task_auto -link {
+  https://arxiv.org/pdf/2511.21631,  # Qwen3-VL
+  https://arxiv.org/pdf/2603.00729,  # Qwen3-Coder-Next
+  https://arxiv.org/pdf/2601.03309,  # VLM4VLA
+  https://arxiv.org/pdf/2601.04720   # Qwen3-VL-Embedding
+} -dir 0306_qwen -comp
+
+# 结果：
+# - 4篇论文 × 4个文件 = 16个核心文件
+# - 12 张 Figure 截图（自动提取，质量验证通过）
+# - 所有 HTML 采用分层结构（大标题 + 小标题）
+# - 所有 Mermaid 渲染通过（无炸弹图标）
+# - 所有 with_images.html 包含 Base64 图片
+# - compare.md 横向对比文档（8章深度分析）
+# - 临时文件已自动清理
+# - 处理时间：约80分钟
+# - 质量等级：⭐⭐⭐⭐⭐
+```
+
+**场景 2: 批量分析 Top 5 VLA**
+```bash
+# 一次性处理所有论文 + 横向对比
 /task_auto -link {
   https://arxiv.org/abs/2601.12345,
   https://arxiv.org/abs/2602.67890,
   https://arxiv.org/abs/2603.11111,
   https://arxiv.org/abs/2604.22222,
   https://arxiv.org/abs/2605.33333
-} -dir task_1_vla
+} -dir task_1_vla -comp
 
 # 结果：
-# - 5 个标准化的中文阅读笔记
-# - 5 个中文架构流程图
+# - 5 个标准化的中文阅读笔记（8章结构）
+# - 5 个分层架构流程图（大标题+小标题）
+# - 5 个带截图HTML（Figure Base64嵌入）
+# - 5 个飞书上传版本
+# - 1 个横向对比文档（compare.md, 8章）
 # - 所有公式符合飞书格式
 # - 所有论文标题已验证
+# - 所有质量检测通过
 ```
 
-**场景 2: 独立研究单篇论文**
+**场景 3: 独立研究单篇论文**
 ```bash
 # 不属于任何任务的临时研究
 /task_auto -link {https://arxiv.org/abs/2606.44444} -dir research_temp
 
-# 获得相同质量的分析结果
+# 获得相同质量的分析结果（4个文件 + Figure截图）
 ```
 
-**场景 3: 改进后自动应用**
+**场景 4: 改进后自动应用**
 ```
-用户: "公式格式不对，需要支持新的格式"
+用户: "HTML 需要分层结构，保持公式严谨性"
 ↓
-修改 task_auto/SKILL.md
+修改 task_auto/SKILL.md（2026-03-06已完成）
 ↓
-下次运行 task1/task2/task3 时自动使用新格式 ✅
+添加分层 HTML 结构（大标题 + 小标题）
+↓
+下次运行 task1/task2/task3 时自动使用新结构 ✅
+↓
+所有论文分析自动继承改进（V-JEPA 2、Qwen3系列等）
 ```
 
 ## 核心领域

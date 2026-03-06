@@ -19,8 +19,15 @@ description: 执行 Task 2 - Encoder架构追踪：追踪主流视觉和多模�
 当用户调用 `/task2` 时，执行以下命令：
 
 ```bash
+# 基础执行
 bash run.sh task2
+
+# 带飞书上传
+bash run.sh task2 -upload
 ```
+
+**参数说明**：
+- `-upload`：可选参数，执行完成后自动上传生成的 md/html 文件到飞书云文档⭐
 
 ## 预计时间
 

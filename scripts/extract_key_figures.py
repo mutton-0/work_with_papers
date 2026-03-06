@@ -31,7 +31,7 @@ KEYWORD_WEIGHTS = {
     # 架构相关（高权重）
     'framework': 10,
     'architecture': 10,
-    'overview': 8,
+    'overview': 10,  # 提升权重：总览图非常重要
     'structure': 8,
     'pipeline': 7,
     'diagram': 7,
@@ -41,13 +41,55 @@ KEYWORD_WEIGHTS = {
     'system': 5,
     'method': 5,
 
-    # 中文
+    # 中文架构相关
     '框架': 10,
     '架构': 10,
+    '总览': 10,
     '结构': 8,
     '流程': 7,
     '模型': 5,
     '方法': 5,
+
+    # 训练/推理相关（高权重）- 训练过程图非常重要
+    'training': 10,
+    'pretrain': 8,
+    'pretraining': 8,
+    'fine-tuning': 7,
+    'inference': 9,
+    'prediction': 7,
+    'learning': 6,
+    'optimization': 6,
+    '训练': 10,
+    '预训练': 8,
+    '微调': 7,
+    '推理': 9,
+    '预测': 7,
+
+    # 模型关键组件（高权重）- 编码器/解码器等核心模块
+    'encoder': 10,
+    'decoder': 10,
+    'predictor': 10,
+    'probe': 10,
+    'mask': 9,
+    'masking': 9,
+    'attention': 7,
+    'transformer': 7,
+    'token': 6,
+    '编码器': 10,
+    '解码器': 10,
+    '预测器': 10,
+    '探针': 10,
+    '掩码': 9,
+
+    # 流程图相关（高权重）- 包含箭头等流程元素
+    'arrow': 8,
+    'flow': 7,
+    'process': 7,
+    'step': 6,
+    'stage': 7,
+    'multistage': 8,
+    '箭头': 8,
+    '阶段': 7,
 
     # 领域关键词（高权重）- 用户指出的重要线索
     'sim-to-real': 10,
@@ -126,12 +168,16 @@ def find_figures_in_page(page, page_num):
         text = text.strip()
 
         # 查找Figure标注
-        # 匹配：Figure 1:, Figure 2., Fig. 1:, 图1：等
-        pattern = r'(Figure|Fig\.?|图)\s*(\d+)[:\.](.+?)(?=\n|$)'
+        # 匹配：Figure 1:, Figure 2., Figure 1 (空格), Fig. 1:, 图1：等
+        pattern = r'(Figure|Fig\.?|图)\s*(\d+)[:\.\s]+(.+?)(?=\n|$)'
 
         for match in re.finditer(pattern, text, re.IGNORECASE | re.MULTILINE):
             figure_num = match.group(2)
             caption_text = match.group(3).strip()
+
+            # 跳过过短的caption（可能是误匹配）
+            if len(caption_text) < 5:
+                continue
 
             # 计算重要性分数
             score = calculate_caption_score(caption_text)

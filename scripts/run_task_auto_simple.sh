@@ -194,7 +194,7 @@ show_help() {
     cat << EOF
 简化参数格式的论文批量处理
 
-用法: bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> [-comp|-only-comp|-comp-deep-only]
+用法: bash scripts/run_task_auto_simple.sh -link {url1,url2,url3} -dir <task_dir> [-comp|-only-comp|-comp-deep-only] [-upload]
 
 参数:
   -link            PDF 链接列表，用逗号分隔，可以用花括号括起来
@@ -202,6 +202,7 @@ show_help() {
   -comp            可选。先逐个深度分析，再生成横向对比（compare.md + compare.html）
   -only-comp       可选。只下载文献，快速对比，不逐个分析（compare.md + compare.html）
   -comp-deep-only  可选。只下载文献，深度对比，不逐个分析（deep_comp.md + deep_comp.html）⭐
+  -upload          可选。自动上传生成的 md/html 文件到飞书云文档⭐
 
 示例:
   bash scripts/run_task_auto_simple.sh \\
@@ -234,6 +235,7 @@ parse_args() {
     ENABLE_COMPARE=false
     ONLY_COMPARE=false
     COMP_DEEP_ONLY=false
+    ENABLE_UPLOAD=false
 
     while [[ $# -gt 0 ]]; do
         case $1 in
@@ -268,6 +270,10 @@ parse_args() {
                 ;;
             -comp-deep-only)
                 COMP_DEEP_ONLY=true
+                shift
+                ;;
+            -upload)
+                ENABLE_UPLOAD=true
                 shift
                 ;;
             -h|--help)
@@ -448,6 +454,41 @@ main() {
         echo "COMPARE_OUTPUT_DIR=$TASK_DIR"
     elif [ "$ENABLE_COMPARE" = true ] || [ "$ONLY_COMPARE" = true ] || [ "$COMP_DEEP_ONLY" = true ]; then
         print_warning "比较分析需要至少 2 篇论文，当前仅有 $success_count 篇"
+    fi
+
+    # 如果启用飞书上传
+    if [ "$ENABLE_UPLOAD" = true ] && [ $success_count -gt 0 ]; then
+        echo ""
+        print_header "=========================================="
+        print_header "  飞书云文档上传"
+        print_header "=========================================="
+        echo ""
+        print_info "已启用 -upload 参数，将扫描并上传生成的文件"
+        print_info "扫描目录: $TASK_DIR"
+        echo ""
+
+        # 检查 Python 脚本是否存在
+        if [ -f "$SCRIPT_DIR/feishu_uploader.py" ]; then
+            print_info "正在扫描文件并添加到上传队列..."
+            python3 "$SCRIPT_DIR/feishu_uploader.py" scan "$TASK_DIR"
+
+            echo ""
+            print_success "文件已添加到上传队列"
+            print_info "队列文件: .feishu_upload_queue.json"
+            echo ""
+            print_info "下一步操作："
+            echo "  1. 查看队列: python3 scripts/feishu_uploader.py show"
+            echo "  2. 通知 Claude Code 处理上传队列"
+            echo "  3. Claude 将使用飞书 MCP 工具逐个上传文件"
+            echo ""
+
+            # 输出标记，方便 Claude 识别
+            echo "UPLOAD_MODE=true"
+            echo "UPLOAD_QUEUE_FILE=.feishu_upload_queue.json"
+        else
+            print_error "找不到上传脚本: $SCRIPT_DIR/feishu_uploader.py"
+            print_info "请确保 scripts/feishu_uploader.py 文件存在"
+        fi
     fi
 }
 

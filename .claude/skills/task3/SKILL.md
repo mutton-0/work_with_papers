@@ -19,8 +19,15 @@ description: 执行 Task 3 - 训练流程追踪：追踪大模型训练最新技
 当用户调用 `/task3` 时，执行以下命令：
 
 ```bash
+# 基础执行
 bash run.sh task3
+
+# 带飞书上传
+bash run.sh task3 -upload
 ```
+
+**参数说明**：
+- `-upload`：可选参数，执行完成后自动上传生成的 md/html 文件到飞书云文档⭐
 
 ## 预计时间
 

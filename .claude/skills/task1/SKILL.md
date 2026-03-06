@@ -13,14 +13,22 @@ description: 执行 Task 1 - VLA模型追踪：自动追踪 HuggingFace VLM 排�
 - 下载官方论文到各 VLA 目录
 - 生成阅读笔记 (analysis/after_read_paper.md)
 - 生成架构流程图 (analysis/analyse.html)
+- **可选：自动上传到飞书云文档** ⭐
 
 ## 执行
 
 当用户调用 `/task1` 时，执行以下命令：
 
 ```bash
+# 基础执行
 bash run.sh task1
+
+# 带飞书上传
+bash run.sh task1 -upload
 ```
+
+**参数说明**：
+- `-upload`：可选参数，执行完成后自动上传生成的 md/html 文件到飞书云文档
 
 ## 预计时间
 
