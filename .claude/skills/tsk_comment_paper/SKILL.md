@@ -24,7 +24,7 @@ description: Generate English SCI peer-review comments for a paper PDF. Usage: t
 
 1. **读论文**：用 Read 工具读 PDF（超过 10 页需分批用 `pages` 参数，每次最多 20 页）。通读全文，重点：贡献声明、方法、实验设置、结果、图表、写作质量。
 2. **写 comment**（英文），风格参照 `work_with_paper/to_comment_papers/refer_comment/` 下的参考审稿意见：
-   - **开头一段总评**：一两句概括论文做了什么，一两句总体评价，并给出明确推荐（Accept / Minor Revision / Major Revision / Reject）。
+   - **开头一段总评**：一两句概括论文做了什么，一两句总体评价，并给出明确推荐（Accept / Minor Revision / Major Revision / Reject）。总评只写整体印象，**不引用具体的 Fig./Section/Equation 编号**，细节定位留给编号意见。
    - **5–7 条编号的具体意见**。参照参考 comment 的惯例，**编号意见全部是问题或改进建议**，正面评价只写在开头总评段，不单独列条目。每条：
      - 开头标注倾向标签：`**[Major]**` / `**[Minor]**`；
      - 具体、可操作，**定位尽量到细颗粒度**：逻辑/方法类问题尽量给出章节号（Section x.x）；typo/格式类问题定位到具体公式、图表或页码位置（如 Equation 6、Fig. 11 y-label、page 9）；引用原文措辞时加引号；
